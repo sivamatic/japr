@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japr: architecture</title>
+<script>(function(){var t=localStorage.getItem('sd-theme');if(t==='dark')document.documentElement.classList.add('dark');})();</script>
+<style>
+:root{
+  --bg:#f5f5f7;--surface:#ffffff;--surface2:#fbfbfd;--ink:#1d1d1f;--ink2:#424245;--muted:#6e6e73;
+  --line:rgba(0,0,0,.10);--line2:rgba(0,0,0,.16);--accent:#0071e3;--accent-soft:rgba(0,113,227,.10);
+  --good:#1a7f37;--good-soft:rgba(26,127,55,.10);--warn:#b25000;--warn-soft:rgba(178,80,0,.10);
+  --bad:#c9252c;--bad-soft:rgba(201,37,44,.10);--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+  --font:"Segoe UI Variable","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code",Consolas,"SF Mono",monospace;
+}
+html.dark{
+  --bg:#000000;--surface:#1c1c1e;--surface2:#151517;--ink:#f5f5f7;--ink2:#d2d2d7;--muted:#a1a1a6;
+  --line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.20);--accent:#2997ff;--accent-soft:rgba(41,151,255,.16);
+  --good:#4ade80;--good-soft:rgba(74,222,128,.14);--warn:#ffb340;--warn-soft:rgba(255,179,64,.14);
+  --bad:#ff6961;--bad-soft:rgba(255,105,97,.15);--shadow:0 1px 2px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:19px;line-height:1.6;transition:background .25s,color .25s}
+a{color:var(--accent)}
+.progress{position:fixed;top:0;left:0;height:4px;width:0;background:var(--accent);z-index:100}
+.topnav{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 0}
+.topnav .in{max-width:1120px;margin:0 auto 0 calc(60px + max(0px,(100vw - 1240px)/2));padding:0 24px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.topnav b{font-weight:650}
+.topnav span{color:var(--muted)}
+/* rail: peek variant */
+.railnav{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 34px),-50%);z-index:70;transition:transform .32s cubic-bezier(.4,0,.2,1);display:flex;align-items:stretch;max-height:88vh}
+.railnav:hover,.railnav.pin{transform:translate(0,-50%)}
+.rail-inner{background:var(--surface);border:1px solid var(--line);border-left:none;border-radius:0 14px 14px 0;box-shadow:var(--shadow);padding:16px 14px;overflow:auto;width:290px}
+.rail-title{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px 8px;font-weight:600}
+.railnav a{display:flex;gap:10px;padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--ink2);font-size:17px;line-height:1.3}
+.railnav a:hover{background:var(--accent-soft)}
+.railnav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.rn{font-family:var(--mono);font-size:15px;color:var(--muted);min-width:22px}
+.railnav a.active .rn{color:var(--accent)}
+.rail-sep{height:1px;background:var(--line);margin:10px 6px}
+.rail-toggle{width:100%;border:1px solid var(--line2);background:var(--surface2);color:var(--ink);border-radius:10px;padding:10px;font:600 16px var(--font);cursor:pointer}
+.rail-toggle:hover{border-color:var(--accent)}
+.rail-hint{writing-mode:vertical-rl;transform:rotate(180deg);width:34px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:15px;font-weight:600;border-radius:10px 0 0 10px;cursor:pointer;letter-spacing:.05em}
+main{max-width:1120px;margin:0 auto 0 calc(60px + max(0px,(100vw - 1240px)/2));padding:0 24px 80px}
+.sec{padding:64px 0 24px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:none}
+.hero{min-height:82vh;display:flex;flex-direction:column;justify-content:center;padding-top:40px}
+.kicker{font-size:16px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:650;margin:0 0 8px}
+h1{font-size:clamp(42px,5vw,68px);line-height:1.08;margin:0 0 20px;letter-spacing:-.02em;font-weight:700}
+h2{font-size:clamp(32px,3.3vw,44px);line-height:1.15;margin:0 0 18px;letter-spacing:-.01em}
+h3{font-size:24px;margin:0 0 8px}
+.lede{font-size:clamp(21px,1.8vw,26px);color:var(--ink2);max-width:880px;margin:0 0 20px}
+.meta{color:var(--muted);font-size:17px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin:18px 0}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:18px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:var(--shadow)}
+.card p{margin:6px 0 0;color:var(--ink2)}
+.card.bad{border-left:5px solid var(--bad)}.card.good{border-left:5px solid var(--good)}.card.warn{border-left:5px solid var(--warn)}.card.acc{border-left:5px solid var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:24px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.stat .v{font-size:38px;font-weight:700;letter-spacing:-.02em;color:var(--accent)}
+.stat .l{font-size:17px;color:var(--ink2)}
+.callout{margin:22px 0;padding:18px 24px;border-radius:14px;background:var(--accent-soft);border-left:5px solid var(--accent);font-size:21px;font-weight:550}
+.callout.warn{background:var(--warn-soft);border-color:var(--warn)}
+.callout.good{background:var(--good-soft);border-color:var(--good)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:14px;margin:18px 0;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:18px}
+th{background:var(--accent);color:#fff;text-align:left;padding:12px 16px;font-size:17px;font-weight:600;position:sticky;top:0}
+td{padding:12px 16px;border-top:1px solid var(--line);vertical-align:top;color:var(--ink2)}
+tr:nth-child(even) td{background:var(--surface2)}
+tr:hover td{background:var(--accent-soft)}
+td:first-child{font-weight:650;color:var(--ink)}
+.pill{display:inline-block;padding:2px 12px;border-radius:999px;font-size:16px;font-weight:600;white-space:nowrap}
+.p-bad{background:var(--bad-soft);color:var(--bad)}.p-good{background:var(--good-soft);color:var(--good)}.p-warn{background:var(--warn-soft);color:var(--warn)}.p-acc{background:var(--accent-soft);color:var(--accent)}
+.chartbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;height:420px;margin:18px 0}
+.src{font-size:16px;color:var(--muted);margin-top:6px}
+sup{font-size:14px;color:var(--muted)}
+/* diagram */
+.svgwrap{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin:18px 0}
+.svgwrap svg{width:100%;height:auto;display:block}
+.dn rect{fill:var(--surface2);stroke:var(--line2);stroke-width:2;transition:all .2s}
+.dn text{fill:var(--ink);font:600 18px var(--font)}
+.dn .sub{fill:var(--muted);font:400 16px var(--font)}
+.dn{cursor:pointer}
+.dn:hover rect,.dn.on rect{stroke:var(--accent);fill:var(--accent-soft)}
+.edge{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-dasharray:8 6;animation:flow 1.2s linear infinite}
+.edge.bad{stroke:var(--bad)}
+.elab{fill:var(--muted);font:400 16px var(--font)}
+.hedge{stroke:var(--muted);stroke-width:2;fill:none;opacity:.8}
+.hb circle{fill:var(--accent)}
+.hb text{fill:#fff;font:700 16px var(--mono);text-anchor:middle;dominant-baseline:middle}
+.hcap{fill:var(--accent);font:600 16px var(--font)}
+@keyframes flow{to{stroke-dashoffset:-28}}
+#dinfo{min-height:96px}
+.risk{display:grid;grid-template-columns:48px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.risk .n{font:700 26px var(--mono);color:var(--accent)}
+.risk b{color:var(--ink)}
+.risk span{color:var(--ink2)}
+.timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:18px 0}
+.phase{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--accent);border-radius:14px;padding:18px 20px}
+.phase .w{font:600 16px var(--mono);color:var(--accent)}
+.phase p{margin:6px 0;color:var(--ink2)}
+.phase .own{font-size:16px;color:var(--muted)}
+code{font-family:var(--mono);font-size:.9em;background:var(--accent-soft);padding:1px 6px;border-radius:6px}
+.refs li{margin:6px 0;color:var(--ink2);font-size:17px}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.reveal.show{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.edge{animation:none}html{scroll-behavior:auto}}
+@media (max-width:800px){main,.topnav .in{margin:0 auto;padding-left:46px}}
+@media print{.railnav,.progress,.topnav{display:none}.reveal{opacity:1;transform:none}main{margin:0 auto}}
+.hero{min-height:auto;padding-top:48px}
+.y{color:var(--good);font-weight:700}.n{color:var(--bad);font-weight:700}
+td.c{text-align:center}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;transition:all .2s}
+.step .no{font:700 16px var(--mono);color:var(--accent)}
+.step b{display:block;font-size:18px;margin-top:4px}
+.step:hover,.step.on{border-color:var(--accent);background:var(--accent-soft)}
+.info{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:14px;padding:18px 22px;min-height:96px;color:var(--ink2)}
+.info b{color:var(--ink)}
+.filter{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.filter button{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 16px;font:600 16px var(--font);cursor:pointer}
+.filter button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<nav class="railnav" aria-label="Section navigation" id="rail">
+  <div class="rail-inner">
+    <div class="rail-title">Contents</div>
+    <a href="#s-what" data-sec="s-what"><span class="rn">01</span> What we build</a>
+    <a href="#s-flow" data-sec="s-flow"><span class="rn">02</span> One dictation</a>
+    <a href="#s-parity" data-sec="s-parity"><span class="rn">03</span> Wispr parity</a>
+    <a href="#s-beyond" data-sec="s-beyond"><span class="rn">04</span> Beyond Wispr</a>
+    <a href="#s-win" data-sec="s-win"><span class="rn">05</span> Windows app</a>
+    <a href="#s-phases" data-sec="s-phases"><span class="rn">06</span> Phases</a>
+    <a href="#s-dec" data-sec="s-dec"><span class="rn">07</span> Decisions</a>
+    <a href="#s-risk" data-sec="s-risk"><span class="rn">08</span> Risks and next steps</a>
+    <div class="rail-sep"></div>
+    <button id="rail-theme" class="rail-toggle" title="Toggle light / dark"><span class="th-ico">&#9790;</span> <span class="th-lbl">DARK</span></button>
+  </div>
+  <div class="rail-hint" id="railhint">&#9656; Contents</div>
+</nav>
+<div class="topnav"><div class="in"><b>Japr · architecture</b><span>As of 4 Dec 2026</span></div></div>
+<main>
+<section class="sec hero" id="s-what">
+  <p class="kicker">01 · What we are building</p>
+  <h1>Our own Wispr Flow, running on your DGX Spark.</h1>
+  <p class="lede">Hold a key, speak, and polished text lands in whatever app you're in, on Windows, macOS and Android. One engine on the Spark does the thinking; each app only records, reports where you're typing, and pastes. The Windows app is built; it reaches the Spark through a Cloudflare Tunnel, or uses your own Groq/OpenAI key.</p>
+  <div class="stats">
+    <div class="stat"><div class="v">~1–1.3 s</div><div class="l">key release → pasted text, 15 s clip (estimate, not measured)</div></div>
+    <div class="stat"><div class="v">16 / 21</div><div class="l">Wispr features built in the engine and Windows app (full or partial)</div></div>
+    <div class="stat"><div class="v">$0</div><div class="l">per month, vs Wispr Pro at $15</div></div>
+    <div class="stat"><div class="v">89</div><div class="l">tests passing (Windows app 61, engine 19, bench 7, dogfood 2)</div></div>
+  </div>
+  <p class="meta">Where each part runs. The numbers match the steps in <a href="#s-flow">02 · One dictation</a>: the engine calls Parakeet (3), waits for the text, then calls Qwen (5). They never run in parallel or talk to each other. Click a box to see what it does.</p>
+  <div class="svgwrap">
+  <svg viewBox="0 0 1000 440" role="img" aria-label="Architecture: clients call the engine on the Spark (step 2, reply in step 7); the engine calls Parakeet first (step 3), then Qwen (step 5)">
+    <defs><marker id="hubA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+    <path class="hedge" d="M230 70 C300 70 300 200 400 200"/>
+    <path class="hedge" d="M230 170 C300 170 300 210 400 210"/>
+    <path class="hedge" d="M230 270 C300 270 300 220 400 220"/>
+    <path class="hedge" d="M230 370 C300 370 300 230 400 230"/>
+    <g class="hb"><circle cx="330" cy="215" r="15"/><text x="330" y="216">2</text></g>
+    <text class="elab" x="236" y="434">② WAV + context in · ⑦ text + action back · Cloudflare (HTTPS) or LAN</text>
+    <path class="hedge" d="M640 180 C700 180 700 100 760 100" marker-start="url(#hubA)" marker-end="url(#hubA)"/>
+    <g class="hb"><circle cx="700" cy="140" r="15"/><text x="700" y="141">3</text></g>
+    <text class="hcap" x="860" y="180" text-anchor="middle">③ audio in, raw text out</text>
+    <path class="hedge" d="M640 240 C700 240 700 320 760 320" marker-start="url(#hubA)" marker-end="url(#hubA)"/>
+    <g class="hb"><circle cx="700" cy="280" r="15"/><text x="700" y="281">5</text></g>
+    <text class="hcap" x="860" y="266" text-anchor="middle">⑤ then: text in, clean text out</text>
+    <rect x="380" y="20" width="600" height="400" rx="20" fill="none" stroke="var(--line2)" stroke-dasharray="6 6"/>
+    <text class="elab" x="400" y="48">DGX Spark · GB10 · 128 GB</text>
+    <g class="dn" data-k="win"><rect x="20" y="30" width="210" height="80" rx="14"/><text x="38" y="64">Windows app</text><text class="sub" x="38" y="92">WPF · bar + hub ✓</text></g>
+    <g class="dn" data-k="desk"><rect x="20" y="130" width="210" height="80" rx="14"/><text x="38" y="164">macOS app</text><text class="sub" x="38" y="192">next</text></g>
+    <g class="dn" data-k="and"><rect x="20" y="230" width="210" height="80" rx="14"/><text x="38" y="264">Android bubble</text><text class="sub" x="38" y="292">Kotlin · P2</text></g>
+    <g class="dn" data-k="ow"><rect x="20" y="330" width="210" height="80" rx="14"/><text x="38" y="364">OpenWhispr / Handy</text><text class="sub" x="38" y="392">OpenAI route · stopgap</text></g>
+    <g class="dn on" data-k="eng"><rect x="400" y="140" width="240" height="140" rx="14"/><text x="420" y="178">Dictation engine</text><text class="sub" x="420" y="206">:8080 · FastAPI · SQLite</text><text class="sub" x="420" y="232">styles · dictionary · snippets</text><text class="sub" x="420" y="256">Command Mode · history</text></g>
+    <g class="dn" data-k="stt"><rect x="760" y="60" width="200" height="90" rx="14"/><text x="778" y="98">Parakeet v3</text><text class="sub" x="778" y="126">speech-to-text :8010</text></g>
+    <g class="dn" data-k="llm"><rect x="760" y="280" width="200" height="90" rx="14"/><text x="778" y="318">Qwen3-30B-A3B</text><text class="sub" x="778" y="346">clean-up :8000</text></g>
+  </svg>
+  </div>
+  <div class="info" id="dinfo"></div>
+</section>
+
+<section class="sec reveal" id="s-flow">
+  <p class="kicker">02 · One dictation, step by step</p>
+  <h2>One dictation, in order: seven steps, plus optional learning</h2>
+  <p class="meta">Read left to right: the numbers are the order, each row is who does the step. Press play, click a box, or switch to "My own key".</p>
+<div style="--sl-ink:var(--ink);--sl-ink2:var(--ink2);--sl-muted:var(--muted);--sl-surf:var(--surface);--sl-surf2:var(--surface2);--sl-line:var(--line2);--sl-acc:var(--accent);--sl-soft:var(--accent-soft);--sl-warn:var(--warn);--sl-code:#1d1d1f;--sl-codeink:#f5f5f7;--sl-font:var(--font);--sl-mono:var(--mono)">
+<!--SL:BEGIN-->
+<style>
+.sl{--sl-r:18px}
+.sl-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.sl-btn{border:1px solid var(--sl-line);background:var(--sl-surf);color:var(--sl-ink);border-radius:999px;padding:8px 18px;font:600 17px var(--sl-font);cursor:pointer}
+.sl-btn:hover{border-color:var(--sl-acc)}
+.sl-btn.main{background:var(--sl-acc);border-color:var(--sl-acc);color:#fff;min-width:118px}
+.sl-seg{display:inline-flex;border:1px solid var(--sl-line);border-radius:999px;padding:3px;margin-left:auto;background:var(--sl-surf)}
+.sl-seg button{border:0;background:none;color:var(--sl-muted);border-radius:999px;padding:6px 16px;font:600 17px var(--sl-font);cursor:pointer}
+.sl-seg button.on{background:var(--sl-soft);color:var(--sl-acc)}
+.sl-wrap{background:var(--sl-surf);border:1px solid var(--sl-line);border-radius:var(--sl-r);padding:10px}
+.sl svg{width:100%;height:auto;display:block}
+.sl .lane{fill:var(--sl-surf2);stroke:none}
+.sl .ln{fill:var(--sl-ink);font:650 19px var(--sl-font)}
+.sl .ls{fill:var(--sl-muted);font:400 16px var(--sl-font)}
+.sl .bd{stroke:var(--sl-warn);stroke-width:2;stroke-dasharray:10 7;transition:all .5s}
+.sl .bdl{fill:var(--sl-warn);font:700 16px var(--sl-mono)}
+.sl .nd{cursor:pointer;outline:none}
+.sl .nd rect{fill:var(--sl-surf);stroke:var(--sl-line);stroke-width:2;transition:all .25s}
+.sl .nd text.t{fill:var(--sl-ink);font:600 19px var(--sl-font);text-anchor:middle;dominant-baseline:central}
+.sl .nd circle{fill:var(--sl-surf);stroke:var(--sl-line);stroke-width:2;transition:all .25s}
+.sl .nd text.b{fill:var(--sl-muted);font:700 16px var(--sl-mono);text-anchor:middle;dominant-baseline:central}
+.sl .nd:hover rect,.sl .nd:focus-visible rect{stroke:var(--sl-acc)}
+.sl .nd.done rect{stroke:var(--sl-acc)}
+.sl .nd.done circle,.sl .nd.on circle{fill:var(--sl-acc);stroke:var(--sl-acc)}
+.sl .nd.done text.b,.sl .nd.on text.b{fill:#fff}
+.sl .nd.on rect{fill:var(--sl-soft);stroke:var(--sl-acc);stroke-width:3}
+.sl .nd.skip{opacity:.35}
+.sl .ed{fill:none;stroke:var(--sl-line);stroke-width:2.5;transition:stroke .25s}
+.sl .ed.opt{stroke-dasharray:5 6}
+.sl .ed.done{stroke:var(--sl-acc)}
+.sl .ed.on{stroke:var(--sl-acc);stroke-width:3.5;stroke-dasharray:10 7;animation:slf .9s linear infinite}
+.sl .el rect{fill:var(--sl-surf);stroke:var(--sl-line);stroke-width:1.5}
+.sl .el text{fill:var(--sl-muted);font:500 16px var(--sl-font);text-anchor:middle;dominant-baseline:central}
+.sl .el.on rect{stroke:var(--sl-acc)}.sl .el.on text{fill:var(--sl-acc);font-weight:700}
+.sl .pkt{fill:var(--sl-acc);filter:drop-shadow(0 0 6px var(--sl-acc))}
+@keyframes slf{to{stroke-dashoffset:-34}}
+.sl-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:14px;background:var(--sl-surf);border:1px solid var(--sl-line);border-left:5px solid var(--sl-acc);border-radius:var(--sl-r);padding:20px 24px}
+.sl-num{font:700 16px var(--sl-mono);color:var(--sl-acc);letter-spacing:.06em}
+.sl-card h3{margin:6px 0 8px;font:650 25px var(--sl-font);color:var(--sl-ink)}
+.sl-card p{margin:0;color:var(--sl-ink2);font-size:19px;line-height:1.55}
+.sl-pill{display:inline-block;margin-top:12px;padding:4px 12px;border-radius:999px;background:var(--sl-soft);color:var(--sl-acc);font:600 16px var(--sl-mono)}
+.sl .optbox{fill:none;stroke:var(--sl-acc);stroke-width:1.5;stroke-dasharray:4 6;opacity:.55}
+.sl .optl{fill:var(--sl-acc);stroke:var(--sl-surf);stroke-width:8px;paint-order:stroke;font:700 16px var(--sl-mono);letter-spacing:.06em}
+.sl-pay{margin:0;background:var(--sl-code);color:var(--sl-codeink);border:1px solid var(--sl-line);border-radius:14px;padding:16px 18px;font:400 17px/1.6 var(--sl-mono);white-space:pre-wrap;word-break:break-word;align-self:start}
+.sl-pay .k{color:#7cc4ff}.sl-pay .s{color:#ffd27a}.sl-pay .d{color:#9a9aa3}.sl-pay .tag{display:block;color:#9a9aa3;font-size:16px;letter-spacing:.08em;margin-bottom:6px}
+.sl-foot{margin:10px 2px 0;color:var(--sl-muted);font-size:16px}
+@media (max-width:860px){.sl-card{grid-template-columns:1fr}.sl-seg{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.sl .ed.on{animation:none}}
+@media print{.sl-bar{display:none}}
+</style>
+<div class="sl" id="sl">
+  <div class="sl-bar">
+    <button class="sl-btn main" id="sl-play">&#9654; Play</button>
+    <button class="sl-btn" id="sl-prev" aria-label="Previous step">&#8592;</button>
+    <button class="sl-btn" id="sl-next" aria-label="Next step">&#8594;</button>
+    <div class="sl-seg" role="group" aria-label="Where the models run">
+      <button class="on" data-mode="engine">My engine</button>
+      <button data-mode="byok">My own key</button>
+    </div>
+  </div>
+  <div class="sl-wrap"><svg id="sl-svg" viewBox="0 0 1260 610" role="img" aria-label="One dictation: seven numbered steps to typed text across four lanes (app, engine, Parakeet, Qwen), plus two optional learning steps"></svg></div>
+  <div class="sl-card" aria-live="polite">
+    <div><div class="sl-num" id="sl-num"></div><h3 id="sl-title"></h3><p id="sl-desc"></p><span class="sl-pill" id="sl-time"></span></div>
+    <pre class="sl-pay" id="sl-pay"></pre>
+  </div>
+  <p class="sl-foot">Read left to right; each row is who does the step. The speech model and the clean-up model never talk to each other; the engine (or, with your own key, the app) calls one, then the other. Timings are targets, not measurements.</p>
+</div>
+<script>
+(function(){
+var NS='http://www.w3.org/2000/svg',svg=document.getElementById('sl-svg');
+var X=[230,350,470,590,710,830,950,1070,1190],Y={app:80,eng:230,stt:380,llm:530},HW=52,HH=32;
+var LANES={
+ engine:{app:['Your PC','Windows app'],eng:['DGX Spark','Engine :8080'],stt:['DGX Spark','Parakeet :8010'],llm:['DGX Spark','Qwen3 :8000'],bd:155,bdl:'NETWORK'},
+ byok:{app:['Your PC','Windows app'],eng:['Your PC','App, local rules'],stt:['Your provider','Speech-to-text'],llm:['Your provider','Chat model'],bd:305,bdl:'TO YOUR PROVIDERS'}
+};
+var N=[['app',0,'Record'],['eng',1,'Receive'],['stt',2,'Transcribe'],['eng',3,'Prepare'],['llm',4,'Clean up'],['eng',5,'Finish'],['app',6,'Paste'],['app',7,'You fix'],['eng',8,'Learn']];
+/* edge i leads INTO step i */
+var E=[null,
+ {d:'M282,80 H350 V198',l:'audio + context',lx:350,ly:150},
+ {d:'M350,262 V380 H418',l:'audio',lx:350,ly:305},
+ {d:'M522,380 H560 V262',l:'raw text',lx:560,ly:305},
+ {d:'M620,262 V530 H658',l:'prompt + text',lx:620,ly:455},
+ {d:'M762,530 H830 V262',l:'clean text',lx:830,ly:455},
+ {d:'M882,230 H950 V112',l:'text + action',lx:950,ly:150},
+ {d:'M1002,80 H1018',opt:1},
+ {d:'M1122,80 H1190 V198',l:'your fix',lx:1190,ly:150,opt:1}];
+var P='<span class="tag">',C='</span>';
+var S={engine:[
+ ['You hold the talk key and speak','The bar shows a live waveform. The app records 16 kHz mono audio and notes the app, the window title and the text already in the field.','while you talk',P+'CAPTURED ON YOUR PC'+C+'<span class="k">audio</span>   <span class="s">dictation.wav</span> <span class="d">16 kHz mono</span>\n<span class="k">app</span>     <span class="s">"slack.exe"</span>\n<span class="k">field</span>   <span class="s">"Hi Priya,"</span>'],
+ ['The engine receives one request','You let go. The app posts the audio and context to /v1/dictate at your engine URL: HTTPS through the Cloudflare Tunnel, or your LAN. The engine checks your token if you set one.','~50–130 ms network',P+'POST /v1/dictate'+C+'<span class="k">Authorization</span>: Bearer <span class="d">•••• (if set)</span>\n<span class="k">file</span>     <span class="s">audio.wav</span>\n<span class="k">context</span>  {<span class="k">"app"</span>:<span class="s">"slack.exe"</span>, <span class="k">"field_text"</span>:<span class="s">"Hi Priya,"</span>, …}'],
+ ['Parakeet produces a raw transcript','The engine sends only the audio to Parakeet v3 on port 8010. It returns what it heard, fillers and all. Recognition mistakes can remain; nothing is reworded yet.','~0.1 s target',P+'RAW TRANSCRIPT (EXAMPLE)'+C+'<span class="s">um so lets meet tuesday no wait wednesday at three press enter</span>'],
+ ['The engine prepares the prompt','It cuts off a trailing "press enter" and keeps it as an action, swaps snippet cues for placeholders so links are never reworded, and picks your style from the app (Slack counts as work chat). Snippet-only text, or two words or fewer, is formatted here and skips Qwen.','< 5 ms',P+'PREPARED'+C+'<span class="k">text</span>    <span class="s">"um so lets meet tuesday no wait wednesday at three"</span>\n<span class="k">action</span>  <span class="s">enter</span>\n<span class="k">style</span>   <span class="s">casual</span> <span class="d">(work chat)</span>\n<span class="k">prompt</span>  <span class="d">+ dictionary terms + end of field text</span>'],
+ ['Qwen turns words into what you meant','Qwen3-30B-A3B on port 8000 gets the transcript, your style, your dictionary terms and the end of the field text. Never the audio. It drops fillers, applies "no wait" and fixes punctuation.','~0.3–0.6 s target',P+'CLEAN TEXT FROM QWEN'+C+'<span class="s">Let\u2019s meet Wednesday at 3.</span>'],
+ ['The engine finishes and replies','It puts snippet text back, logs the dictation in the engine\u2019s history and replies. The engine keeps the text unless it runs with HISTORY_ENABLED=0; the app\u2019s Keep history switch only covers this PC.','< 5 ms',P+'RESPONSE'+C+'{ <span class="k">"text"</span>: <span class="s">"Let\u2019s meet Wednesday at 3."</span>,\n  <span class="k">"action"</span>: <span class="s">"enter"</span>,\n  <span class="k">"stt_ms"</span>: <span class="d">…</span>, <span class="k">"llm_ms"</span>: <span class="d">…</span> }'],
+ ['The app pastes into the focused field','It pastes with the clipboard and Ctrl+V into whatever has focus, presses Enter only because you said "press enter", then puts your clipboard text back if Restore clipboard is on.','< 1 s total target',P+'IN SLACK'+C+'Hi Priya, Let\u2019s meet Wednesday at 3. <span class="d">⏎ sent</span>'],
+ ['Optional, another time: you fix a word','A separate dictation that was pasted without Enter, with Learn from edits on. For about 20 seconds the app re-reads the field. If you change a short piece of what it typed, it notices.','optional',P+'YOUR EDIT (ANOTHER DICTATION)'+C+'<span class="d">pasted</span>  deploy to <span class="s">cooper netties</span>\n<span class="d">you fix</span> deploy to <span class="s">Kubernetes</span>'],
+ ['The engine adds the word to your dictionary','The app sends the before and after to /v1/learn. New words join the engine\u2019s dictionary and future Qwen prompts, for every device on this engine. It adds vocabulary; it does not retrain the model.','background',P+'POST /v1/learn'+C+'{<span class="k">"original"</span>:<span class="s">"cooper netties"</span>, <span class="k">"corrected"</span>:<span class="s">"Kubernetes"</span>}\n<span class="d">→</span> {<span class="k">"learned"</span>:[<span class="s">"Kubernetes"</span>]}']
+],byok:{
+ 1:['The app takes over the engine\u2019s job','Nothing is sent yet. The app runs the same rules itself, using the settings and dictionary on this PC.','< 5 ms',P+'SET UP IN THE APP'+C+'<span class="k">speech</span>  <span class="s">your speech URL + key</span>\n<span class="k">chat</span>    <span class="s">your chat URL + key</span>'],
+ 2:['Your speech provider writes it down','The app sends the audio, with your key, to the speech URL you set: Groq, OpenAI, Speaches on this PC, or any OpenAI-compatible server. Local or remote is your choice.','depends on provider',P+'POST {speech url}/audio/transcriptions'+C+'<span class="s">um so lets meet tuesday no wait wednesday at three press enter</span>'],
+ 3:['The app prepares the prompt','Same rules as the engine, on this PC: it cuts off "press enter" as an action, swaps snippet cues for placeholders and picks your style. Snippet-only text, or two words or fewer, skips the chat model.','< 5 ms',P+'PREPARED ON THIS PC'+C+'<span class="k">action</span>  <span class="s">enter</span>\n<span class="k">style</span>   <span class="s">casual</span> <span class="d">(work chat)</span>'],
+ 4:['Your chat model cleans it up','The app sends your chat provider the transcript, your style, up to 300 dictionary terms and the last 600 characters of the field. Never the audio. Your dictionary is stored on this PC, but its terms do go out in this request.','depends on provider',P+'POST {chat url}/chat/completions'+C+'<span class="k">sends</span>   <span class="d">transcript · style · terms: Priya · field "Hi Priya,"</span>\n<span class="k">returns</span> <span class="s">Let\u2019s meet Wednesday at 3.</span>'],
+ 5:['The app finishes the text','Snippets go back in and the dictation is logged on this PC. Keep history decides whether the text is kept.','< 5 ms',P+'RESULT'+C+'<span class="k">text</span>    <span class="s">"Let\u2019s meet Wednesday at 3."</span>\n<span class="k">action</span>  <span class="s">enter</span>'],
+ 8:['The app adds the word to your dictionary','New words go into the dictionary on this PC and into future chat prompts. Nothing is sent to learn.','background',P+'LEARNED ON THIS PC'+C+'[<span class="s">"Kubernetes"</span>]']
+}};
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+var defs=el('defs',{});
+[['slM','var(--sl-line)'],['slA','var(--sl-acc)']].forEach(function(m){var mk=el('marker',{id:m[0],viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'7',markerHeight:'7',orient:'auto-start-reverse'},defs);el('path',{d:'M0,0 L10,5 L0,10 z',style:'fill:'+m[1]},mk)});
+var laneT={};
+['app','eng','stt','llm'].forEach(function(k){el('rect',{class:'lane',x:180,y:Y[k]-46,width:1072,height:92,rx:16});var g=el('g',{});laneT[k]=[el('text',{class:'ln',x:18,y:Y[k]-4},g),el('text',{class:'ls',x:18,y:Y[k]+20},g)]});
+el('rect',{class:'optbox',x:1010,y:34,width:244,height:244,rx:18});el('text',{class:'optl',x:1132,y:296,'text-anchor':'middle'}).textContent='OPTIONAL · LATER';
+var bd=el('line',{class:'bd',x1:10,x2:1252}),bdl=el('text',{class:'bdl',x:18});
+el('path',{class:'ed opt',id:'sl-skip',d:'M642,222 H778','marker-end':'url(#slM)'});
+el('text',{class:'ls',x:710,y:206,'text-anchor':'middle'}).textContent='short: skip';
+var ed=[],lb=[],nd=[];
+E.forEach(function(e,i){if(!e){ed.push(null);lb.push(null);return}
+ ed.push(el('path',{class:'ed'+(e.opt?' opt':''),d:e.d,'marker-end':'url(#slM)'}));
+ if(e.l){var g=el('g',{class:'el'}),r=el('rect',{rx:13,height:26,y:e.ly-13},g),t=el('text',{x:e.lx,y:e.ly},g);t.textContent=e.l;lb.push([g,r,t,e.lx])}else lb.push(null)});
+N.forEach(function(n,i){var x=X[n[1]],y=Y[n[0]],g=el('g',{class:'nd',tabindex:0,role:'button','aria-label':'Step '+(i+1)+': '+n[2]});
+ el('rect',{x:x-HW,y:y-HH,width:HW*2,height:HH*2,rx:14},g);
+ var t=el('text',{class:'t',x:x,y:y},g);t.textContent=n[2];g._t=t;
+ el('circle',{cx:x-HW+4,cy:y-HH+2,r:15},g);var b=el('text',{class:'b',x:x-HW+4,y:y-HH+3},g);b.textContent=i+1;
+ g.addEventListener('click',function(){go(i,true)});g.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go(i,true)}});nd.push(g)});
+var pkt=el('circle',{class:'pkt',r:9,opacity:0});
+lb.forEach(function(l){if(!l)return;var w=l[2].getComputedTextLength()+24;l[1].setAttribute('width',w);l[1].setAttribute('x',l[3]-w/2)});
+var mode='engine',cur=0,timer=null,anim=null,playing=false;
+function setMode(m){mode=m;var L=LANES[m];['app','eng','stt','llm'].forEach(function(k){laneT[k][0].textContent=L[k][0];laneT[k][1].textContent=L[k][1]});
+ bd.setAttribute('y1',L.bd);bd.setAttribute('y2',L.bd);bdl.setAttribute('y',L.bd-8);bdl.textContent=L.bdl+' \u2195';
+ nd.forEach(function(g,j){g._t.textContent=(m==='byok'&&j===1)?'Set up':N[j][2]});
+ document.querySelectorAll('#sl .sl-seg button').forEach(function(b){b.classList.toggle('on',b.dataset.mode===m)});go(cur)}
+function info(i){var o=mode==='byok'&&S.byok[i];return o||S.engine[i]}
+function movePkt(i){cancelAnimationFrame(anim);var p=ed[i];if(!p||matchMedia('(prefers-reduced-motion: reduce)').matches){pkt.setAttribute('opacity',0);return}
+ var L=p.getTotalLength(),t0=performance.now(),dur=700;pkt.setAttribute('opacity',1);
+ (function f(t){var k=Math.min(1,(t-t0)/dur);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;var q=p.getPointAtLength(L*k);pkt.setAttribute('cx',q.x);pkt.setAttribute('cy',q.y);if(k<1)anim=requestAnimationFrame(f);else pkt.setAttribute('opacity',0)})(t0)}
+function go(i,user){cur=(i+N.length)%N.length;
+ nd.forEach(function(g,j){g.classList.toggle('on',j===cur);g.classList.toggle('done',j<cur)});
+ ed.forEach(function(p,j){if(!p)return;p.classList.toggle('on',j===cur);p.classList.toggle('done',j<cur);p.setAttribute('marker-end',j<=cur?'url(#slA)':'url(#slM)')});
+ lb.forEach(function(l,j){if(l)l[0].classList.toggle('on',j===cur)});
+ var s=info(cur),lane=LANES[mode][N[cur][0]];
+ document.getElementById('sl-num').textContent='STEP '+(cur+1)+' OF 9 \u00b7 '+lane[0].toUpperCase()+' \u00b7 '+lane[1].toUpperCase();
+ document.getElementById('sl-title').textContent=s[0];document.getElementById('sl-desc').textContent=s[1];
+ document.getElementById('sl-time').textContent=s[2];document.getElementById('sl-pay').innerHTML=s[3];
+ movePkt(cur);if(user)setPlay(false);else if(!playing)document.getElementById('sl-play').innerHTML=cur>=N.length-1?'&#8635; Replay':'&#9654; Play'}
+function setPlay(v){playing=v;clearInterval(timer);if(v)timer=setInterval(function(){if(cur>=N.length-1){setPlay(false);return}go(cur+1)},3400);document.getElementById('sl-play').innerHTML=v?'&#10074;&#10074; Pause':(cur>=N.length-1?'&#8635; Replay':'&#9654; Play')}
+document.getElementById('sl-play').onclick=function(){if(!playing&&cur===N.length-1)go(0);setPlay(!playing)};
+setPlay(false);
+document.getElementById('sl-prev').onclick=function(){go(cur-1,true)};
+document.getElementById('sl-next').onclick=function(){go(cur+1,true)};
+document.querySelectorAll('#sl .sl-seg button').forEach(function(b){b.onclick=function(){setMode(b.dataset.mode)}});
+setMode('engine');
+})();
+</script>
+<!--SL:END-->
+
+</div>
+  <div class="callout">The engine is the conductor: it calls Parakeet, then Qwen, and the two never talk to each other. The client never decides wording, so a feature built once in the engine reaches every device the same day.</div>
+</section>
+
+<section class="sec reveal" id="s-parity">
+  <p class="kicker">03 · Wispr parity</p>
+  <h2>Feature by feature</h2>
+  <div class="filter" id="pfilter">
+    <button class="on" data-f="all">All</button><button data-f="done">Built</button><button data-f="part">Partial</button><button data-f="todo">Planned</button>
+  </div>
+  <div class="tablewrap"><table id="ptable">
+    <tr><th>Wispr feature</th><th>How we do it</th><th>Status</th></tr>
+    <tr data-s="done"><td>Push-to-talk, paste anywhere</td><td>Hold Ctrl+Win; clipboard swap, then restore</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>Hands-free mode</td><td>Ctrl+Win+Space locks; Ctrl+Win or ✓ finishes</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>Clean-up: fillers, "no wait", lists</td><td>LLM prompt + 10-case eval</td><td><span class="pill p-good">Engine ✓</span></td></tr>
+    <tr data-s="done"><td>Styles per app category</td><td>6 categories × 5 styles, editable</td><td><span class="pill p-good">Engine ✓</span></td></tr>
+    <tr data-s="done"><td>App and website awareness</td><td>Exe / title / URL (UI Automation) → category</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>Spells names on screen</td><td>Field text read while you talk, context only</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>Personal dictionary</td><td><code>/v1/dictionary</code>, seeded from file</td><td><span class="pill p-good">Engine ✓</span></td></tr>
+    <tr data-s="done"><td>Learns from corrections</td><td>Re-reads the field after paste → <code>/v1/learn</code></td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>Snippets</td><td>Placeholders, restored verbatim</td><td><span class="pill p-good">Engine ✓</span></td></tr>
+    <tr data-s="done"><td>Command Mode</td><td>Ctrl+Win+Alt on a selection</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="done"><td>"Press enter"</td><td>Trailing phrase → Enter key</td><td><span class="pill p-good">✓</span></td></tr>
+    <tr data-s="done"><td>Paste last transcript</td><td>Alt+Shift+Z</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="part"><td>Developer casing and symbols</td><td><code>code</code> style prompt</td><td><span class="pill p-warn">Needs eval cases</span></td></tr>
+    <tr data-s="todo"><td>File tagging in editors</td><td>Match spoken names to workspace files</td><td><span class="pill p-acc">P3</span></td></tr>
+    <tr data-s="todo"><td>Whisper mode</td><td>Client gain + quiet-speech eval</td><td><span class="pill p-acc">Later</span></td></tr>
+    <tr data-s="part"><td>100+ languages</td><td>Parakeet = 25 EU; route others to Whisper</td><td><span class="pill p-warn">One model today</span></td></tr>
+    <tr data-s="done"><td>History, word counts, time saved</td><td>Hub: search, copy, stats; text storage optional</td><td><span class="pill p-good">Windows ✓</span></td></tr>
+    <tr data-s="todo"><td>macOS app</td><td>Port of the Windows app</td><td><span class="pill p-acc">Next</span></td></tr>
+    <tr data-s="todo"><td>Android</td><td>Bubble + AccessibilityService</td><td><span class="pill p-acc">P2</span></td></tr>
+    <tr data-s="todo"><td>Team sharing</td><td>Per-user tokens and stores</td><td><span class="pill p-acc">P3</span></td></tr>
+  </table></div>
+  <p class="src">Full matrix: <code>docs/product-spec.md</code>. Wispr features from Wispr Flow docs, Nov 2026.</p>
+</section>
+
+<section class="sec reveal" id="s-beyond">
+  <p class="kicker">04 · Beyond Wispr</p>
+  <h2>What we get that Wispr can't give</h2>
+  <div class="grid3">
+    <div class="card good"><h3>Private</h3><p>Audio and text never leave your network.</p></div>
+    <div class="card good"><h3>Free</h3><p>No $15/month. The Spark is already paid for.</p></div>
+    <div class="card good"><h3>Your model</h3><p>Swap clean-up models in one line; A/B with the bench tool.</p></div>
+    <div class="card good"><h3>Measured</h3><p>An open eval scores every prompt or model change.</p></div>
+    <div class="card good"><h3>Open to any client</h3><p>OpenAI-compatible route returns cleaned text to OpenWhispr, Handy or scripts.</p></div>
+    <div class="card good"><h3>Bring your own key</h3><p>No Spark? Groq, OpenAI, OpenRouter or any OpenAI-compatible URL, same pipeline in the app.</p></div>
+    <div class="card good"><h3>Public, no open ports</h3><p>Cloudflare Tunnel + token, optional Access service token. Model ports never leave the Spark.</p></div>
+    <div class="card acc"><h3>Offline fallback (P3)</h3><p>Parakeet on the laptop CPU or phone when the Spark is away.</p></div>
+  </div>
+</section>
+
+<section class="sec reveal" id="s-win">
+  <p class="kicker">05 · Windows app and connection</p>
+  <h2>One exe, three ways to reach a model</h2>
+  <div class="grid3">
+    <div class="card acc"><h3>Dictation bar</h3><p>Bottom-centre pill that never steals focus. Live waveform and timer, ✕ cancel, ✓ finish in hands-free, then short status messages.</p></div>
+    <div class="card acc"><h3>Hub</h3><p>Home (stats, practice box, searchable history), Dictionary, Snippets, Style per app type, Settings. Light and dark, choice saved.</p></div>
+    <div class="card acc"><h3>Keys</h3><p>Hold <b>Ctrl+Win</b> · <b>+Space</b> hands-free · <b>+Alt</b> Command Mode · <b>Esc</b> cancel · <b>Alt+Shift+Z</b> re-paste or retry.</p></div>
+  </div>
+  <div class="tablewrap"><table>
+    <tr><th>Mode</th><th>App settings</th><th>Audio goes to</th></tr>
+    <tr><td>Spark over the internet</td><td>Engine URL <code>https://dictation.&lt;you&gt;</code> + <code>ENGINE_TOKEN</code> (+ optional CF Access ID/secret)</td><td><span class="pill p-good">Your Spark</span></td></tr>
+    <tr><td>Spark on LAN / Tailscale</td><td>Engine URL <code>http://&lt;spark&gt;:8080</code> + token</td><td><span class="pill p-good">Your Spark</span></td></tr>
+    <tr><td>Bring your own key</td><td>Groq, OpenAI or OpenRouter preset; paste key; models editable</td><td><span class="pill p-warn">That provider</span></td></tr>
+    <tr><td>Bring your own endpoint</td><td>Custom OpenAI-compatible base URL, key, model (vLLM, LM Studio, Ollama <code>/v1</code>…)</td><td><span class="pill p-acc">Where you point it</span></td></tr>
+  </table></div>
+  <div class="callout">On the Spark, <code>./spark/deploy.sh</code> starts the models, the engine and cloudflared, runs the health check and prints the URL to paste into the app. Details: <code>docs/deployment.md</code>, <code>apps/windows/README.md</code>.</div>
+</section>
+
+<section class="sec reveal" id="s-phases">
+  <p class="kicker">06 · Phases</p>
+  <h2>Ship the engine first; apps follow</h2>
+  <div class="timeline">
+    <div class="phase"><div class="w">P0 · now</div><h3>Engine on the Spark</h3><p><code>./spark/deploy.sh</code>, Cloudflare Tunnel, record p95 and the eval score.</p><div class="own">Owner: Siva</div></div>
+    <div class="phase"><div class="w">P1 · built</div><h3>Windows app</h3><p>Built and tested with stub models. Use it daily for a week on the real Spark, then sign the exe.</p><div class="own">Owner: Siva</div></div>
+    <div class="phase"><div class="w">P1b · next</div><h3>macOS app</h3><p>Port the Windows app; pick Swift or Avalonia.</p><div class="own">Owner: Siva</div></div>
+    <div class="phase"><div class="w">P2</div><h3>Android</h3><p>Floating bubble, accessibility insert, Tailscale. p95 ≤ 2 s on mobile data.</p><div class="own">Owner: Siva · needs JDK 17</div></div>
+    <div class="phase"><div class="w">P3</div><h3>Extras</h3><p>Offline fallback, file tagging, language routing, team sharing.</p><div class="own">Owner: Siva</div></div>
+  </div>
+</section>
+
+<section class="sec reveal" id="s-dec">
+  <p class="kicker">07 · Decisions</p>
+  <h2>Eight choices, and when to revisit them</h2>
+  <div class="tablewrap"><table>
+    <tr><th>ADR</th><th>Choice</th><th>Revisit if</th></tr>
+    <tr><td>1</td><td>OpenWhispr as the stopgap client</td><td>Self-hosted mode breaks or gets paywalled</td></tr>
+    <tr><td>2</td><td>Parakeet TDT 0.6B v3 for speech-to-text</td><td>English accuracy disappoints (→ Canary-Qwen) or non-EU languages needed (→ Whisper)</td></tr>
+    <tr><td>3</td><td>Qwen3-30B-A3B-Instruct-2507 for clean-up</td><td>The 4B fine-tune passes 10/10 and is faster</td></tr>
+    <tr><td>4</td><td>llama.cpp, Docker, Tailscale</td><td>Need batching for many users</td></tr>
+    <tr><td>5</td><td>One engine, thin clients</td><td>Never, unless the Spark is retired</td></tr>
+    <tr><td>6</td><td>Native Kotlin for Android (Windows part superseded by 7)</td><td>Accessibility insert unreliable in key apps</td></tr>
+    <tr><td>7</td><td>Native WPF Windows app; pipeline ported to C# for BYOK</td><td>Need Linux, or macOS shows the UI layer should be shared</td></tr>
+    <tr><td>8</td><td>Cloudflare Tunnel + bearer token (+ optional Access) for the public URL</td><td>Cloudflare terms or pricing change; then Tailscale Funnel</td></tr>
+  </table></div>
+  <p class="src">Details: <code>docs/decisions.md</code></p>
+</section>
+
+<section class="sec reveal" id="s-risk">
+  <p class="kicker">08 · Risks and next steps</p>
+  <h2>What could break it</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Risk</th><th>Mitigation</th><th>Owner</th></tr>
+    <tr><td>Latency over mobile data</td><td>Measure p95; target ≤ 2 s</td><td>Siva</td></tr>
+    <tr><td>Play Store rejects accessibility use</td><td>Sideload or F-Droid; personal use</td><td>Siva</td></tr>
+    <tr><td>Work laptop blocks hooks</td><td>Check policy first; fall back to OpenWhispr</td><td>Siva</td></tr>
+    <tr><td>Unsigned exe blocked on a managed PC</td><td>Code-sign or MSIX before sharing; check policy</td><td>Siva</td></tr>
+    <tr><td>Public URL abused or token guessed</td><td>Long random token, optional Access service token, WAF rate limit</td><td>Siva</td></tr>
+    <tr><td>Clean-up "answers" the dictation</td><td>Eval cases; field text marked context-only</td><td>Siva</td></tr>
+  </table></div>
+  <div class="callout good">Next: run <code>HANDOFF.md</code> steps 1–10 on the Spark, record p95 and the eval score, then use the Windows app daily for a week.</div>
+</section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement,btn=document.getElementById('rail-theme');
+  function paint(){var d=root.classList.contains('dark');btn.querySelector('.th-ico').innerHTML=d?'&#9728;':'&#9790;';btn.querySelector('.th-lbl').textContent=d?'LIGHT':'DARK';}
+  btn.addEventListener('click',function(){root.classList.toggle('dark');localStorage.setItem('sd-theme',root.classList.contains('dark')?'dark':'light');paint();});
+  paint();
+  document.getElementById('railhint').addEventListener('click',function(){document.getElementById('rail').classList.toggle('pin');});
+  var bar=document.getElementById('progress');
+  addEventListener('scroll',function(){var h=document.documentElement;bar.style.width=(h.scrollTop/Math.max(1,h.scrollHeight-h.clientHeight)*100)+'%';},{passive:true});
+  var links={};document.querySelectorAll('.railnav a').forEach(function(a){links[a.dataset.sec]=a;});
+  var spy=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){Object.values(links).forEach(function(l){l.classList.remove('active')});if(links[e.target.id])links[e.target.id].classList.add('active');}});},{rootMargin:'-45% 0px -50% 0px'});
+  document.querySelectorAll('.sec').forEach(function(s){spy.observe(s);});
+  var rv=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('show');rv.unobserve(e.target);}});},{threshold:.08});
+  document.querySelectorAll('.reveal').forEach(function(s){rv.observe(s);});
+
+  var nodes={
+    win:'<b>Windows app</b> · <code>apps/windows</code>, native WPF (.NET 8), one exe. Wispr-style bar with waveform, hub (stats, history, dictionary, snippets, styles), tray. Every shortcut is customizable (defaults: hold Ctrl+Win, add Space for hands-free, Ctrl+Alt+Win for Command Mode, Alt+Shift+Z to re-paste or retry). Reads app, URL, field text and selection via UI Automation; learns from your edits. Talks to the engine, or runs the same pipeline against your own key.',
+    desk:'<b>macOS app (next)</b> · port of the Windows app: same engine API, same <code>Japr.Core</code> logic. Stack to decide: Swift native or Avalonia reusing the C# core.',
+    and:'<b>Android (P2)</b> · floating bubble next to your normal keyboard, like Wispr\'s Flow Bubble. An AccessibilityService reads the app and field and inserts the text. Reaches the Spark over Tailscale.',
+    ow:'<b>OpenWhispr or Handy</b> · point their self-hosted transcription at the engine\'s <code>/v1/audio/transcriptions</code> and get cleaned text back. Turn their own clean-up off.',
+    eng:'<b>Dictation engine</b> · <code>engine/dictation_engine/</code>. The only port clients use (8080, bearer token). Holds styles, dictionary, snippets, Command Mode, learning and history in SQLite. It calls Parakeet first, then Qwen (see 02). 19 tests.',
+    stt:'<b>Parakeet TDT 0.6B v3</b> · about 6.3% average WER, 25 European languages, punctuation built in. Docker on the Spark; no auth, so only the engine should reach it.',
+    llm:'<b>Qwen3-30B-A3B-Instruct-2507</b> · llama-server, about 90 tok/s decode on the Spark (VerdictBits, Oct 2026). Non-reasoning, so no thinking delay. A/B: openwhispr-cleanup-4b on :8001.'
+  };
+  var info=document.getElementById('dinfo');
+  document.querySelectorAll('.dn').forEach(function(g){g.addEventListener('click',function(){document.querySelectorAll('.dn').forEach(function(x){x.classList.remove('on')});g.classList.add('on');info.innerHTML=nodes[g.dataset.k];});});
+  info.innerHTML=nodes.eng;
+
+
+  document.querySelectorAll('#pfilter button').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('#pfilter button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');var f=b.dataset.f;document.querySelectorAll('#ptable tr[data-s]').forEach(function(r){r.style.display=(f==='all'||r.dataset.s===f)?'':'none';});});});
+})();
+</script>
+</body>
+</html>

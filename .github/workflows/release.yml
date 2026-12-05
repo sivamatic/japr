@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test apps/windows/tests/Japr.Core.Tests --nologo
+      - name: Publish single-file exe
+        shell: pwsh
+        run: ./apps/windows/publish.ps1
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem apps/windows/dist/*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content apps/windows/dist/SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: apps/windows/dist/*.exe
+      - name: GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            apps/windows/dist/*.exe
+            apps/windows/dist/SHA256SUMS.txt

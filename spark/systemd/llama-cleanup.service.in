@@ -1,0 +1,12 @@
+[Unit]
+Description=Dictation clean-up LLM (llama-server, @NAME@)
+After=network-online.target
+
+[Service]
+EnvironmentFile=@REPO@/spark/.env
+ExecStart=@LLAMA@/build/bin/llama-server -hf ${@MODEL_VAR@} --alias ${@ALIAS_VAR@} --host @MODEL_BIND@ --port ${@PORT_VAR@} --api-key ${LLM_API_KEY} -ngl 999 -fa on --ctx-size 8192 --parallel 2 --reasoning-budget 0 --jinja --no-webui
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
