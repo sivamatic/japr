@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Start at sign-in** is applied on every launch, so it keeps working if the exe moves or settings come from another install.
+
 ## [0.1.0] - 2026-12-04
 
 First public release.

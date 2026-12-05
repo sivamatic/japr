@@ -46,6 +46,8 @@ public partial class App : Application
         Settings = AppSettings.Load(Paths.Settings, _protector);
         ApplyTheme(Settings.Theme);
         ApplySettings();
+        // Keeps the sign-in entry pointing at this exe if it moved or the settings came from another install.
+        StartupRegistration.Apply(Settings.StartAtLogin);
 
         _bar = new DictationBar { ShowWhenIdle = Settings.ShowBarWhenIdle, Edge = Settings.BarEdge, Offset = Settings.BarOffset };
         _bar.SetHint(Settings.Shortcuts.Summary());
