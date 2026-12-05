@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Release builds sign `Japr.exe` with Azure Artifact Signing and verify the signature, once the signing variables are configured.
+
 ### Fixed
 
 - **Start at sign-in** is applied on every launch, so it keeps working if the exe moves or settings come from another install.

@@ -12,6 +12,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    # The Azure federated credential trusts this environment (see app-factory's windows-signing skill).
+    environment: release
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -22,6 +24,34 @@ jobs:
       - name: Publish single-file exe
         shell: pwsh
         run: ./apps/windows/publish.ps1
+      # Signing runs once the SIGNING_* and AZURE_* repo variables are set; OIDC, so no secrets are stored.
+      - name: Azure login for signing
+        if: vars.SIGNING_ENDPOINT != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign exe (Azure Artifact Signing)
+        if: vars.SIGNING_ENDPOINT != ''
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\windows\dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify signature
+        if: vars.SIGNING_ENDPOINT != ''
+        shell: pwsh
+        run: |
+          Get-ChildItem apps/windows/dist/*.exe | ForEach-Object {
+            $s = Get-AuthenticodeSignature $_
+            "$($_.Name): $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$($_.Name) is not validly signed" } }
       - name: Checksums
         shell: pwsh
         run: |
