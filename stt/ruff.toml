@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+# FastAPI declares parameters as defaults (File/Form).
+ignore = ["B008"]

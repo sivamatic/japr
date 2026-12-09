@@ -1,0 +1,16 @@
+samples/
+.ruff_cache/
+.pytest_cache/
+spark/.env
+__pycache__/
+*.pyc
+engine/.venv/
+*.db
+*.egg-info/
+bin/
+obj/
+apps/windows/dist/
+*.user
+.vs/
+server/.env
+server/.profile

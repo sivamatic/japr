@@ -1,0 +1,16 @@
+[Unit]
+Description=Dictation engine (clean-up, styles, dictionary, snippets, Command Mode, history)
+After=network-online.target llama-cleanup.service
+
+[Service]
+EnvironmentFile=@REPO@/spark/.env
+Environment=STT_URL=http://@LOCAL@:@STT_PORT@/v1
+Environment=LLM_URL=http://@LOCAL@:@LLM_PORT@/v1
+Environment=LLM_MODEL=@LLM_ALIAS@
+WorkingDirectory=@REPO@/engine
+ExecStart=@REPO@/engine/.venv/bin/dictation-engine --host ${SPARK_BIND} --port ${ENGINE_PORT}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

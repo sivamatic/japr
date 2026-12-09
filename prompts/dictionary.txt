@@ -1,0 +1,11 @@
+# One term per line. Used by tools/dictation_bench.py and copied into
+# OpenWhispr's custom dictionary (Settings -> Dictionary).
+Siva
+ADO
+GB10
+DGX Spark
+Parakeet
+OpenWhispr
+Copilot
+Qwen
+Kubernetes

@@ -1,0 +1,32 @@
+[project]
+name = "dictation-engine"
+version = "0.2.1"
+description = "Self-hosted dictation engine: speech-to-text plus LLM clean-up, shared by all your devices"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "The Japr contributors" }]
+readme = "README.md"
+dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "python-multipart>=0.0.9"]
+
+[project.urls]
+Homepage = "https://github.com/sivamatic/japr"
+Issues = "https://github.com/sivamatic/japr/issues"
+
+[project.scripts]
+dictation-engine = "dictation_engine.app:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["dictation_engine"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+# FastAPI declares dependencies as defaults (Depends/File/Form); that is the framework's idiom.
+ignore = ["B008"]

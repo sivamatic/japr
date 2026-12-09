@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems go to private reporting, not here** (see SECURITY.md).
+        Please remove tokens, keys, hostnames and dictated text you do not want to share before posting.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options: [Windows app, Engine, Spark deploy scripts, Cloudflare tunnel, Sharing (invites/limits), Docs, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Connection mode
+      options: [My own engine, A shared engine (invite), Bring your own key, Free local preset (Speaches/Ollama), Not sure]
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: App version from Settings, or engine version from GET /health.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: App log at %APPDATA%\Japr\logs\japr.log, or `journalctl --user -u dictation-engine -n 100`.
+      render: text

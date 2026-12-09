@@ -1,0 +1,93 @@
+# Japr home server from prebuilt images. Works on x86-64 and ARM64 Linux.
+#
+#   cp server/.env.example server/.env        # then set ENGINE_TOKEN and LLM_API_KEY
+#   docker compose -f server/docker-compose.yml --env-file server/.env --profile gpu up -d
+#
+# Pick one profile:
+#   gpu  NVIDIA GPU with 24 GB+ (RTX 3090/4090/5090, DGX Spark): Qwen3-30B-A3B clean-up.
+#        Needs the NVIDIA Container Toolkit.
+#   cpu  No GPU (mini PC, NAS): OpenWhispr 2B clean-up on the CPU. Command Mode needs the gpu profile.
+# Add --profile public to also start the Cloudflare Tunnel (set CLOUDFLARE_TUNNEL_TOKEN).
+#
+# Only the engine port is published. Speech-to-text and the LLM stay on the internal Docker network.
+# First start downloads the models (Parakeet 670 MB; Qwen3 18 GB or OpenWhispr 2B 1.3 GB) into volumes.
+
+services:
+  engine:
+    image: ghcr.io/sivamatic/japr-engine:${JAPR_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      ENGINE_TOKEN: ${ENGINE_TOKEN:?set ENGINE_TOKEN in server/.env}
+      STT_URL: http://stt:8000/v1
+      LLM_URL: http://llm:8000/v1
+      LLM_MODEL: cleanup
+      LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in server/.env}
+      LLM_PROMPT_SHAPE: ${LLM_PROMPT_SHAPE:-}
+      HISTORY_ENABLED: ${HISTORY_ENABLED:-1}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    ports:
+      - "${ENGINE_BIND:-0.0.0.0}:${ENGINE_PORT:-8080}:8080"
+    volumes:
+      - engine-data:/data
+    depends_on: [stt]
+
+  stt:
+    image: ghcr.io/sivamatic/japr-stt:${JAPR_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      STT_THREADS: ${STT_THREADS:-0}
+    volumes:
+      - stt-models:/models
+
+  llm-gpu:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    profiles: [gpu]
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [llm]
+    environment:
+      LLAMA_CACHE: /models
+    command: >-
+      -hf ${LLM_MODEL_HF:-unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q4_K_M} --alias cleanup
+      --host 0.0.0.0 --port 8000 --api-key ${LLM_API_KEY}
+      -ngl 999 -fa on --ctx-size 8192 --parallel 2 --cache-reuse 256 --reasoning-budget 0 --jinja --no-webui
+    volumes:
+      - llm-models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  llm-cpu:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [cpu]
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [llm]
+    environment:
+      LLAMA_CACHE: /models
+    command: >-
+      -hf ${LLM_MODEL_HF_CPU:-OpenWhispr/openwhispr-text-edit-2b-GGUF:Q4_K_M} --alias cleanup
+      --host 0.0.0.0 --port 8000 --api-key ${LLM_API_KEY}
+      --ctx-size 4096 --parallel 2 --cache-reuse 256 --reasoning-budget 0 --jinja --no-webui
+    volumes:
+      - llm-models:/models
+
+  # Remotely managed tunnel: in Cloudflare, route your public hostname to http://engine:8080.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [public]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  engine-data:
+  stt-models:
+  llm-models:

@@ -1,0 +1,40 @@
+<Window x:Class="Japr.UI.DictationBar"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Japr bar" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight" Focusable="False">
+    <Border x:Name="Pill" Background="#F017151C" BorderBrush="#3AFFFFFF" BorderThickness="1" CornerRadius="22"
+            Padding="6" MinWidth="46" MinHeight="12" Cursor="Hand" MouseLeftButtonDown="Pill_MouseDown" MouseLeftButtonUp="Pill_MouseUp">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.35"/>
+        </Border.Effect>
+        <Grid>
+            <!-- idle: a tiny pill, like Wispr's -->
+            <Border x:Name="IdleDot" Width="30" Height="4" CornerRadius="2" Background="#88FFFFFF" Margin="2"
+                    ToolTip="Click to start hands-free · drag to move"/>
+
+            <StackPanel x:Name="Active" Orientation="Horizontal" Visibility="Collapsed" Height="30">
+                <Button x:Name="CancelBtn" Click="Cancel_Click" ToolTip="Cancel (Esc)" Width="30" Height="30" Padding="0"
+                        Background="#33FFFFFF" BorderBrush="Transparent" Foreground="White" FontSize="13" Content="✕"/>
+                <TextBlock x:Name="ModeLabel" Foreground="#FFFFC9A8" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Margin="10,0,0,0" Text="Command" Visibility="Collapsed"/>
+                <Canvas x:Name="Wave" Width="132" Height="30" Margin="10,0" ClipToBounds="True"/>
+                <TextBlock x:Name="Timer" Foreground="#CCFFFFFF" FontSize="13" FontFamily="Consolas" VerticalAlignment="Center"
+                           Width="40" Text="0:00"/>
+                <Button x:Name="StopBtn" Click="Stop_Click" ToolTip="Finish" Width="30" Height="30" Padding="0"
+                        Background="#FFD9461F" BorderBrush="Transparent" Foreground="White" FontSize="13" Content="✓"
+                        Visibility="Collapsed"/>
+            </StackPanel>
+
+            <StackPanel x:Name="Busy" Orientation="Horizontal" Visibility="Collapsed" Height="30" Margin="14,0">
+                <Ellipse x:Name="D1" Width="7" Height="7" Fill="White" Margin="3,0"/>
+                <Ellipse x:Name="D2" Width="7" Height="7" Fill="White" Margin="3,0"/>
+                <Ellipse x:Name="D3" Width="7" Height="7" Fill="White" Margin="3,0"/>
+            </StackPanel>
+
+            <TextBlock x:Name="Message" Visibility="Collapsed" Foreground="White" FontSize="14" Margin="14,6" MaxWidth="460"
+                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </Grid>
+    </Border>
+</Window>

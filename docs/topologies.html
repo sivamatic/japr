@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en" data-hub-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japr · Three ways to run it</title>
+<script>try{var t=localStorage.getItem('sd-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-hub-theme',t)}catch(e){}</script>
+<style>
+html[data-hub-theme]{
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+html[data-hub-theme="light"]{color-scheme:light;
+  --bg:#f5f5f7;--surf:#fff;--surf2:#fafafa;--surf3:#f2f2f4;--ink:#1d1d1f;--ink2:#424245;--ink3:#6e6e73;--line:#e3e3e8;--line2:#d2d2d7;
+  --acc:#0071e3;--acc2:#0058b0;--soft:#eaf3fe;--ok:#1f8a4c;--oksoft:#eaf6ef;--warn:#b25e00;--warnsoft:#fdf3e6;--bad:#c62f3f;
+  --tile:#fff;--imgf:none;--sh1:0 1px 2px rgba(0,0,0,.04);--sh2:0 2px 6px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06);--codebg:#1d1d1f;--codeink:#f5f5f7}
+html[data-hub-theme="dark"]{color-scheme:dark;
+  --bg:#000;--surf:#161617;--surf2:#1c1c1e;--surf3:#232326;--ink:#f5f5f7;--ink2:#c7c7cc;--ink3:#8e8e93;--line:#2a2a2d;--line2:#3a3a3d;
+  --acc:#2997ff;--acc2:#66b3ff;--soft:#0e2238;--ok:#34c759;--oksoft:#0f2a17;--warn:#ff9f0a;--warnsoft:#2e1f08;--bad:#ff453a;
+  --tile:#e9e9ec;--imgf:brightness(.9) contrast(1.02);--sh1:0 1px 2px rgba(0,0,0,.5);--sh2:0 2px 6px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5);--codebg:#0b0b0c;--codeink:#f5f5f7}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 19px/1.55 var(--sans);-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+a{color:var(--acc);text-decoration:none}
+code{font:500 .86em var(--mono);background:var(--surf3);padding:2px 7px;border-radius:7px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 clamp(20px,4vw,56px) 120px}
+/* top bar + progress */
+.top{position:sticky;top:0;z-index:50;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,4vw,56px);background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
+.top b{font:650 17px var(--display);letter-spacing:-.01em}.top span{font-size:15px;color:var(--ink3)}
+.prog{position:fixed;top:0;left:0;height:3px;width:0;background:var(--acc);z-index:60}
+/* rail (peek) */
+.railnav{position:fixed;left:0;top:50%;transform:translate(calc(-100% + 34px),-50%);z-index:70;transition:transform .32s cubic-bezier(.4,0,.2,1);display:flex;align-items:stretch;max-height:88vh}
+.railnav:hover,.railnav.pin{transform:translate(0,-50%)}
+.rail-inner{background:var(--surf);border:1px solid var(--line);border-left:0;border-radius:0 18px 18px 0;box-shadow:var(--sh2);padding:18px 14px;width:250px;overflow:auto}
+.rail-title{font-size:14.5px;font-weight:600;letter-spacing:.08em;color:var(--ink3);margin:0 8px 10px;text-transform:uppercase}
+.railnav a{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:10px;color:var(--ink2);font-size:16.5px}
+.railnav a:hover{background:var(--surf3)}
+.railnav a.on{background:var(--soft);color:var(--acc);font-weight:600}
+.rn{font:600 14.5px var(--mono);color:var(--ink3);width:22px}.railnav a.on .rn{color:var(--acc)}
+.rail-sep{height:1px;background:var(--line);margin:10px 6px}
+.rail-toggle{all:unset;box-sizing:border-box;cursor:pointer;width:100%;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line2);font-weight:600;font-size:15px;color:var(--ink)}
+.rail-toggle:hover{border-color:var(--acc);color:var(--acc)}
+.rail-hint{width:34px;background:var(--acc);color:#fff;border-radius:0 12px 12px 0;writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;margin-left:-1px}
+/* type */
+.eyebrow{font-size:15px;font-weight:600;letter-spacing:.02em;color:var(--acc);margin:0 0 12px}
+h1{margin:0;font:700 clamp(46px,6vw,76px)/1.02 var(--display);letter-spacing:-.04em}
+h2{margin:0;font:700 clamp(32px,3.6vw,48px)/1.08 var(--display);letter-spacing:-.03em}
+h3{margin:0;font:650 21px/1.25 var(--display);letter-spacing:-.01em}
+.lede{margin:18px auto 0;font-size:clamp(20px,1.7vw,24px);color:var(--ink3);max-width:760px;line-height:1.45}
+.sec{margin-top:128px;scroll-margin-top:80px}
+.sh{text-align:center;margin-bottom:44px}
+.sh p{margin:14px auto 0;max-width:680px;color:var(--ink3);font-size:20px}
+.card{background:var(--surf);border-radius:24px;padding:28px;box-shadow:var(--sh1)}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.reveal.show{opacity:1;transform:none}
+.tile{background:var(--tile);border-radius:18px;display:grid;place-items:center;overflow:hidden}
+.tile img{filter:var(--imgf);display:block}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:14.5px;font-weight:600;background:var(--surf3);color:var(--ink2)}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--oksoft);color:var(--ok)}.pill.acc{background:var(--soft);color:var(--acc)}.pill.warn{background:var(--warnsoft);color:var(--warn)}
+/* hero */
+.hero{padding:80px 0 0;text-align:center}
+.heroimg{position:relative;margin:44px auto 0;max-width:1120px;background:var(--tile);border-radius:32px;overflow:hidden;box-shadow:var(--sh2)}
+.heroimg img{display:block;width:100%;filter:var(--imgf)}
+.kpis{display:flex;justify-content:center;flex-wrap:wrap;gap:18px 64px;margin-top:48px}
+.kpi b{display:block;font:700 60px/1 var(--display);letter-spacing:-.03em}
+.kpi span{display:block;margin-top:10px;font-size:16px;color:var(--ink3)}
+.kpi.on b{color:var(--acc)}
+.fix{max-width:900px;margin:40px auto 0;display:flex;gap:18px;align-items:flex-start;text-align:left;background:var(--soft);border-radius:20px;padding:20px 24px}
+.fix .n{flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.fix p{margin:0;font-size:18.5px;color:var(--ink)}
+/* flow */
+.flow{background:var(--surf);border-radius:32px;padding:26px 26px 30px;box-shadow:var(--sh2)}
+.flow svg{width:100%;height:auto;display:block}
+.zone{fill:none;stroke:var(--line2);stroke-width:1.6;stroke-dasharray:6 7}
+.zlab{fill:var(--ink3);font:600 15px var(--sans);letter-spacing:.08em}
+.nbox{fill:var(--tile);stroke:var(--line);stroke-width:1.5;transition:stroke .3s,stroke-width .3s}
+.node{cursor:pointer}.node image{filter:var(--imgf)}
+.node.on .nbox{stroke:var(--acc);stroke-width:3.5}
+.node .nl{fill:var(--ink);font:650 21px var(--display);text-anchor:middle}
+.node .ns{fill:var(--ink3);font:400 17.5px var(--sans);text-anchor:middle}
+.node .nl.l,.node .ns.l{text-anchor:start}
+.edge{fill:none;stroke:var(--line2);stroke-width:3;stroke-linecap:round}
+.edge.on{stroke:var(--acc);stroke-dasharray:10 9;animation:dash 0.9s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-19}}
+.pkt{fill:var(--acc);filter:drop-shadow(0 0 8px var(--acc))}
+.ctrl{display:flex;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;display:inline-grid;place-items:center;height:44px;min-width:44px;padding:0 16px;border-radius:999px;background:var(--surf3);font-weight:600;font-size:16px;color:var(--ink)}
+.btn:hover{background:var(--soft);color:var(--acc)}
+.btn.main{background:var(--acc);color:#fff}
+.dots{display:flex;gap:8px}.dots i{width:30px;height:6px;border-radius:6px;background:var(--line2);cursor:pointer;transition:background .3s}.dots i.on{background:var(--acc)}
+.stepcard{display:grid;grid-template-columns:1fr 1.15fr;gap:22px;margin-top:22px;align-items:stretch}
+@media(max-width:860px){.stepcard{grid-template-columns:1fr}}
+.stepcard .l{padding:6px 4px}
+.stepcard .num{font:700 15px var(--mono);color:var(--acc)}
+.stepcard h3{font-size:28px;margin:6px 0 8px;letter-spacing:-.02em}
+.stepcard p{margin:0;color:var(--ink3);font-size:19px}
+.payload{background:var(--codebg);color:var(--codeink);border-radius:18px;padding:20px 22px;font:500 17px/1.55 var(--mono);white-space:pre-wrap;min-height:150px;position:relative}
+.payload .k{color:#8ab4ff}.payload .s{color:#a8e6a3}.payload .d{color:#8e8e93}
+.payload .tag{position:absolute;top:14px;right:16px;font:600 14px var(--sans);color:#8e8e93;letter-spacing:.06em}
+.wave{display:flex;align-items:center;gap:5px;height:80px}
+.wave i{width:7px;border-radius:7px;background:#2997ff;animation:wv 1s ease-in-out infinite}
+@keyframes wv{0%,100%{height:12px}50%{height:70px}}
+.foot{font-size:15px;color:var(--ink3);margin-top:14px}
+/* two models */
+.duo{display:grid;grid-template-columns:1fr 64px 1fr;gap:0;align-items:center}
+@media(max-width:860px){.duo{grid-template-columns:1fr}.duo .arrow{transform:rotate(90deg);margin:8px auto}}
+.mcard{background:var(--surf);border-radius:28px;padding:26px;box-shadow:var(--sh1);height:100%}
+.mhead{display:flex;gap:16px;align-items:center}
+.mhead .tile{width:84px;height:84px;flex:none}.mhead img{width:84px}
+.mhead small{display:block;color:var(--ink3);font-size:15.5px}
+.screen{margin-top:20px;border-radius:16px;background:var(--surf3);padding:18px 20px;min-height:128px;font-size:21px;line-height:1.45}
+.screen.raw{font-family:var(--mono);font-size:18.5px;color:var(--ink2)}
+.screen .cur{display:inline-block;width:2px;height:1.1em;background:var(--acc);vertical-align:-3px;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.mlist{margin:18px 0 0;padding:0;list-style:none}
+.mlist li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:17.5px}
+.mlist li:first-child{border-top:0}
+.mlist li b{color:var(--acc);font-weight:600;flex:none}
+.arrow{width:64px;height:64px;display:grid;place-items:center}
+.arrow svg{width:44px;height:44px;stroke:var(--acc);stroke-width:2.4;fill:none}
+.arrow svg path{stroke-dasharray:6 6;animation:dash .8s linear infinite}
+.why{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+@media(max-width:860px){.why{grid-template-columns:1fr}}
+.why .card{padding:22px 24px}.why p{margin:6px 0 0;color:var(--ink3);font-size:17.5px}
+/* zones */
+.zones{display:grid;grid-template-columns:1fr 0.8fr 1.4fr;gap:16px}
+@media(max-width:960px){.zones{grid-template-columns:1fr}}
+.zcard{background:var(--surf);border-radius:28px;padding:22px;box-shadow:var(--sh1)}
+.zcard .zt{font-size:14px;font-weight:600;letter-spacing:.08em;color:var(--ink3);text-transform:uppercase}
+.zitems{display:grid;gap:12px;margin-top:14px}
+.zi{display:flex;gap:14px;align-items:center;padding:10px;border-radius:16px;background:var(--surf3);transition:transform .25s var(--ease)}
+.zi:hover{transform:translateY(-2px)}
+.zi .tile{width:64px;height:64px;flex:none;border-radius:14px}.zi img{width:64px}
+.zi b{display:block;font-size:17.5px}.zi span{display:block;font-size:15px;color:var(--ink3)}
+.zi .port{margin-left:auto;font:600 14px var(--mono);color:var(--ink3)}
+.zi.pub{background:var(--soft)}.zi.pub .port{color:var(--acc)}
+/* pipeline */
+.pipe{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.st{all:unset;cursor:pointer;position:relative;background:var(--surf);border-radius:18px;padding:14px 18px;box-shadow:var(--sh1);text-align:center;min-width:118px;border:2px solid transparent;transition:transform .25s var(--ease),border-color .25s}
+.st:hover{transform:translateY(-3px)}
+.st.on{border-color:var(--acc)}
+.st .i{font:700 14.5px var(--mono);color:var(--acc)}
+.st b{display:block;font-size:17px;font-weight:600;margin-top:2px}
+.st.ai{background:var(--acc);color:#fff}.st.ai .i{color:#cfe4ff}
+.st.side{background:transparent;border:2px dashed var(--line2);box-shadow:none}
+.pa{width:26px;height:2px;background:linear-gradient(90deg,var(--line2) 50%,transparent 50%) 0 0/8px 2px;animation:slide .6s linear infinite}
+@keyframes slide{to{background-position:8px 0}}
+.pdet{margin:26px auto 0;max-width:860px;background:var(--surf);border-radius:22px;padding:22px 26px;box-shadow:var(--sh1);display:flex;gap:20px;align-items:flex-start;min-height:108px}
+.pdet .big{font:700 40px/1 var(--display);color:var(--acc);flex:none;width:56px}
+.pdet h3{font-size:22px}.pdet p{margin:6px 0 0;color:var(--ink3);font-size:18px}
+/* modes */
+.seg{display:inline-flex;background:var(--surf3);border-radius:999px;padding:5px;gap:4px;flex-wrap:wrap;justify-content:center}
+.seg button{all:unset;cursor:pointer;padding:10px 20px;border-radius:999px;font-weight:600;font-size:16.5px;color:var(--ink2)}
+.seg button.on{background:var(--surf);color:var(--acc);box-shadow:var(--sh1)}
+.modes{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-top:22px;align-items:stretch}
+@media(max-width:960px){.modes{grid-template-columns:1fr}}
+.mroute{fill:none;stroke:var(--line);stroke-width:3;stroke-linecap:round;transition:stroke .3s,opacity .3s;opacity:.55}
+.mroute.on{stroke:var(--acc);opacity:1;stroke-dasharray:10 9;animation:dash .9s linear infinite}
+.mnode rect{fill:var(--tile);stroke:var(--line);stroke-width:1.5;transition:opacity .3s,stroke .3s}
+.mnode image{filter:var(--imgf);transition:opacity .3s}
+.mnode text{fill:var(--ink);font:600 17px var(--sans);text-anchor:middle;transition:opacity .3s}
+.mnode.dim rect,.mnode.dim image,.mnode.dim text{opacity:.3}
+.mnode.on rect{stroke:var(--acc);stroke-width:3}
+.minfo dl{margin:0;display:grid;gap:14px}
+.minfo dt{font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase}
+.minfo dd{margin:3px 0 0;font-size:18.5px}
+/* rings */
+.ringwrap{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}
+@media(max-width:900px){.ringwrap{grid-template-columns:1fr}}
+.ring{fill:var(--surf);stroke:var(--line2);stroke-width:2;cursor:pointer;transition:fill .3s,stroke .3s}
+.ring.on{fill:var(--soft);stroke:var(--acc)}
+.rlab{fill:var(--ink2);font:600 16px var(--sans);text-anchor:middle;pointer-events:none}
+.layers{display:grid;gap:10px}
+.layer{all:unset;cursor:pointer;display:flex;gap:16px;align-items:center;background:var(--surf);border-radius:18px;padding:14px 18px;box-shadow:var(--sh1);border:2px solid transparent;transition:border-color .25s}
+.layer.on{border-color:var(--acc)}
+.layer .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:15px}
+.layer b{display:block;font-size:18px}.layer span{display:block;font-size:16px;color:var(--ink3)}
+/* apps */
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:860px){.apps{grid-template-columns:1fr}}
+.app{background:var(--surf);border-radius:28px;padding:16px 16px 22px;text-align:center;box-shadow:var(--sh1);transition:transform .25s var(--ease),box-shadow .25s}
+.app:hover{transform:translateY(-4px);box-shadow:var(--sh2)}
+.app .tile{aspect-ratio:1.35}.app img{width:62%}
+.app.later .tile img{opacity:.55}
+.app h3{margin-top:16px;font-size:22px}.app p{margin:6px 0 12px;color:var(--ink3);font-size:17px}
+/* decisions */
+.adrs{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+@media(max-width:1200px){.adrs{grid-template-columns:repeat(2,1fr)}}
+.adr{background:var(--surf);border-radius:20px;padding:20px;box-shadow:var(--sh1);position:relative;overflow:hidden}
+.adr .n{font:700 14px var(--mono);color:var(--acc)}
+.adr b{display:block;font-size:18px;line-height:1.3;margin-top:6px}
+.adr .rv{margin-top:10px;font-size:15.5px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px}
+.adr.old{opacity:.6}
+/* next */
+.next{max-width:900px;margin:0 auto;background:var(--surf);border-radius:28px;padding:8px 28px;box-shadow:var(--sh1)}
+.nx{display:flex;gap:20px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.nx:first-child{border-top:0}
+.nx .n{flex:none;width:42px;height:42px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-weight:700}
+.nx b{display:block;font-size:19px}.nx span{color:var(--ink3);font-size:16.5px}
+.nx .who{margin-left:auto}
+.end{margin-top:80px;text-align:center;font-size:15px;color:var(--ink3)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+@media print{.railnav,.top,.prog,.ctrl{display:none}.reveal{opacity:1;transform:none}}
+code{font-size:max(.86em,14.5px)}
+/* topologies */
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px;text-align:left}
+@media(max-width:960px){.picks{grid-template-columns:1fr}}
+.pick{all:unset;box-sizing:border-box;cursor:pointer;background:var(--surf);border-radius:28px;padding:22px 24px 26px;box-shadow:var(--sh1);border:2px solid transparent;transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}
+.pick:hover{transform:translateY(-4px);box-shadow:var(--sh2);border-color:var(--acc)}
+.pick .tile{height:150px}.pick .tile img{height:130px}
+.pick .n{font:700 15px var(--mono);color:var(--acc);margin-top:18px;display:block}
+.pick h3{font-size:26px;margin:4px 0 8px}
+.pick p{margin:0 0 14px;color:var(--ink3);font-size:18px}
+.rlab2{fill:var(--ink3);font:600 15px var(--sans);text-anchor:middle;transition:opacity .3s,fill .3s;opacity:.35}
+.rlab2.on{fill:var(--acc);opacity:1}
+.zone2{fill:none;stroke:var(--line2);stroke-width:1.6;stroke-dasharray:6 7}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+@media(max-width:960px){.facts{grid-template-columns:1fr}}
+.facts .card{padding:22px 24px}.facts h3{font-size:20px}.facts p{margin:8px 0 0;color:var(--ink2);font-size:18px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surf);border-radius:24px;box-shadow:var(--sh1);overflow:hidden;font-size:18px}
+.tbl th,.tbl td{padding:16px 20px;text-align:left;border-top:1px solid var(--line);vertical-align:top}
+.tbl thead th{border-top:0;background:var(--surf3);font-size:17px;font-weight:650}
+.tbl td:first-child{font-weight:600}
+.y{color:var(--ok);font-weight:650}.no{color:var(--ink3)}.mid{color:var(--warn);font-weight:600}
+.warnbox{max-width:900px;margin:22px auto 0;display:flex;gap:18px;align-items:flex-start;background:var(--warnsoft);border-radius:20px;padding:18px 24px}
+.warnbox .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--warn);color:#fff;display:grid;place-items:center;font-weight:700}
+.warnbox p{margin:0;font-size:18.5px;color:var(--ink)}
+.cmd{display:block;background:var(--codebg);color:var(--codeink);border-radius:12px;padding:10px 14px;font:500 15.5px var(--mono);margin-top:8px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="prog" id="prog"></div>
+<nav class="railnav" aria-label="Section navigation">
+  <div class="rail-inner">
+    <div class="rail-title">Contents</div>
+    <a href="#s-hero" data-sec="s-hero"><span class="rn">00</span> Three ways</a>
+    <a href="#s-map" data-sec="s-map"><span class="rn">01</span> Side by side</a>
+    <a href="#s-home" data-sec="s-home"><span class="rn">02</span> Home server</a>
+    <a href="#s-local" data-sec="s-local"><span class="rn">03</span> This computer</a>
+    <a href="#s-key" data-sec="s-key"><span class="rn">04</span> Your own key</a>
+    <a href="#s-pick" data-sec="s-pick"><span class="rn">05</span> Which one?</a>
+    <div class="rail-sep"></div>
+    <button id="rail-theme" class="rail-toggle" title="Toggle light / dark"><span class="th-ico">&#9790;</span> <span class="th-lbl">Dark</span></button>
+  </div>
+  <div class="rail-hint" id="railhint">&#9656; Contents</div>
+</nav>
+<header class="top"><b>Japr · Three ways to run it</b><span>As of 6 Dec 2026</span></header>
+
+<main class="wrap">
+
+<section class="hero sec reveal" id="s-hero" style="margin-top:0">
+  <p class="eyebrow">Topologies</p>
+  <h1>Same app.<br>You pick where the models run.</h1>
+  <p class="lede">Two models do the work: Parakeet writes down what you said, a small LLM cleans it up. They can run on a GPU box at home, on your own computer, or at a provider you pay.</p>
+  <div class="picks">
+    <a class="pick" href="#s-home"><div class="tile"><img src="img/spark.webp" alt=""></div><span class="n">1</span><h3>Home server</h3><p>One always-on box serves every device in the house or team. Shared dictionary; the biggest model with a GPU.</p><span class="pill acc"><i></i>Best quality</span></a>
+    <a class="pick" href="#s-local"><div class="tile"><img src="img/windows.webp" alt=""></div><span class="n">2</span><h3>This computer only</h3><p>Both models run on your PC. Nothing leaves it, and it works offline.</p><span class="pill ok"><i></i>Simplest start</span></a>
+    <a class="pick" href="#s-key"><div class="tile"><img src="img/byok.webp" alt=""></div><span class="n">3</span><h3>Your own key</h3><p>No GPU? Paste a Groq, OpenAI or OpenRouter key.</p><span class="pill"><i></i>Optional</span></a>
+  </div>
+</section>
+
+<section class="sec reveal" id="s-map">
+  <div class="sh"><p class="eyebrow">01 · Side by side</p><h2>Follow the audio.</h2><p>Switch between the three. The blue line is where your voice goes.</p></div>
+  <div style="text-align:center"><div class="seg" id="seg">
+    <button data-m="home" class="on">Home server</button><button data-m="local">This computer only</button><button data-m="key">Your own key</button>
+  </div></div>
+  <div class="modes">
+    <div class="card" style="padding:18px">
+      <svg viewBox="0 0 800 480" role="img" aria-label="Where audio goes in each topology" style="width:100%;height:auto;display:block">
+        <rect class="zone2" x="10" y="34" width="310" height="420" rx="24"/><text class="zlab" x="30" y="26">THIS COMPUTER</text>
+        <rect class="zone2" x="560" y="34" width="230" height="250" rx="24"/><text class="zlab" x="580" y="26">HOME SERVER</text>
+        <path class="mroute" data-r="home" d="M160,140 L600,150"/>
+        <path class="mroute" data-r="home" d="M160,95 C250,60 330,60 390,60 L490,60 C540,60 575,80 600,110"/>
+        <path class="mroute" data-r="local" d="M80,232 L85,280"/>
+        <path class="mroute" data-r="local" d="M125,232 C170,240 215,250 235,280"/>
+        <path class="mroute" data-r="key" d="M160,180 C330,300 470,390 600,390"/>
+        <text class="rlab2" data-r="home" x="380" y="170">home network · Tailscale</text>
+        <text class="rlab2" data-r="home" x="440" y="135">away: Cloudflare Tunnel</text>
+        <text class="rlab2" data-r="key" x="430" y="300">internet</text>
+        <g class="mnode" data-n="pc"><rect x="30" y="65" width="130" height="130" rx="22"/><image href="img/windows.webp" x="40" y="75" width="110" height="110"/><text x="95" y="222">Japr app</text></g>
+        <g class="mnode" data-n="stt"><rect x="30" y="280" width="120" height="120" rx="22"/><image href="img/stt.webp" x="40" y="290" width="100" height="100"/><text x="90" y="428">Parakeet</text></g>
+        <g class="mnode" data-n="llm"><rect x="175" y="280" width="120" height="120" rx="22"/><image href="img/llm.webp" x="185" y="290" width="100" height="100"/><text x="235" y="428">OpenWhispr 2B</text></g>
+        <g class="mnode" data-n="cf"><rect x="390" y="10" width="100" height="90" rx="20"/><image href="img/tunnel.webp" x="405" y="15" width="70" height="70"/></g>
+        <g class="mnode" data-n="spark"><rect x="600" y="70" width="150" height="150" rx="22"/><image href="img/spark.webp" x="610" y="80" width="130" height="130"/><text x="675" y="250">Engine + models</text></g>
+        <g class="mnode" data-n="key"><rect x="600" y="330" width="130" height="120" rx="22"/><image href="img/byok.webp" x="615" y="340" width="100" height="100"/><text x="665" y="474">Groq / OpenAI</text></g>
+      </svg>
+    </div>
+    <div class="card minfo"><dl>
+      <div><dt>Who it's for</dt><dd id="mi-who"></dd></div>
+      <div><dt>You need</dt><dd id="mi-need"></dd></div>
+      <div><dt>Audio goes to</dt><dd id="mi-to"></dd></div>
+      <div><dt>Dictionary and history live</dt><dd id="mi-store"></dd></div>
+      <div><dt>Speed, 15 s of speech</dt><dd id="mi-speed"></dd></div>
+    </dl></div>
+  </div>
+</section>
+
+<section class="sec reveal" id="s-home">
+  <div class="sh"><p class="eyebrow">02 · Home server</p><h2>One box. Every device.</h2><p>The server runs both models and keeps your dictionary, snippets and history, so every laptop and desktop shares them.</p></div>
+  <div class="facts">
+    <div class="card"><h3>The server</h3><p>Any Linux box with Docker, x64 or ARM64. With an NVIDIA GPU (24 GB+) it runs Qwen3-30B-A3B, 15× larger than the on-device model, and Command Mode. Without one it runs OpenWhispr 2B for dictation. Download <code>japr-server.tar.gz</code> from the latest release, then:</p><code class="cmd">./japr-server.sh</code></div>
+    <div class="card"><h3>The clients</h3><p>Install Japr on each computer. Settings → Connection → <b>My home server (private)</b>, then the server's address and token.</p></div>
+    <div class="card"><h3>Sharing</h3><p>Invite family or a team. Each person gets their own token, daily limit and private dictionary. See <code>docs/sharing.md</code>.</p></div>
+  </div>
+  <h3 style="margin:48px 0 16px;font-size:24px">How a device reaches the server</h3>
+  <table class="tbl">
+    <thead><tr><th>Where you are</th><th>Address in Japr</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Same network</td><td><code>http://192.168.x.x:8080</code></td><td>Fastest. Nothing to set up</td></tr>
+      <tr><td>Away, just you</td><td><code>http://&lt;tailscale-ip&gt;:8080</code></td><td>Tailscale: private, encrypted, no ports opened, free for personal use</td></tr>
+      <tr><td>Away, others too</td><td><code>https://dictation.your-domain</code></td><td>Cloudflare Tunnel: public HTTPS. It dials out, so no router port forwarding</td></tr>
+    </tbody>
+  </table>
+  <div class="warnbox"><div class="n">!</div><p><b>Never forward port 8080 on your router.</b> Ports 8000 and 8010 (the models) must stay private too. Use Tailscale or the tunnel to reach the server from outside.</p></div>
+</section>
+
+<section class="sec reveal" id="s-local">
+  <div class="sh"><p class="eyebrow">03 · This computer only</p><h2>Nothing leaves your PC.</h2><p>Speech-to-text is built into the app. Clean-up runs in Ollama. Works offline once both are downloaded.</p></div>
+  <div class="facts">
+    <div class="card"><h3>One step</h3><p>Download <code>setup-local.ps1</code> from the latest release and run it. It installs the app, Ollama and both models, picks the model for your RAM, and sets the presets.</p><code class="cmd">powershell -ExecutionPolicy Bypass -File setup-local.ps1</code></div>
+    <div class="card"><h3>Or by hand</h3><p>Install Ollama from ollama.com, then pull the clean-up model:</p><code class="cmd">ollama pull hf.co/OpenWhispr/openwhispr-text-edit-2b-GGUF:Q4_K_M</code></div>
+    <div class="card"><h3>Then pick the presets</h3><p>Settings → Connection → <b>Bring your own key / endpoint</b>. Speech: <b>Parakeet on this PC (built-in)</b>. Clean-up: <b>Ollama on this PC: OpenWhispr 2B</b>. <b>Save and test</b> downloads Parakeet (670 MB, hash-checked) the first time.</p></div>
+  </div>
+  <div class="facts" style="margin-top:16px">
+    <div class="card"><h3>Which model for which PC</h3><p><b>16 GB RAM:</b> OpenWhispr 2B (default, 1.3 GB)<br><b>8 GB RAM:</b> OpenWhispr 0.8B (0.8 GB)<br><b>GPU, or you dictate code:</b> OpenWhispr 4B (2.7 GB)</p></div>
+    <div class="card"><h3>Platforms</h3><p><span class="pill ok"><i></i>Windows 10/11</span> x64 and ARM64<br><br><span class="pill acc"><i></i>macOS</span> next<br><br><span class="pill"><i></i>iOS · Android</span> coming soon</p></div>
+    <div class="card"><h3>Limits</h3><p>Command Mode needs a general model (pick Custom). Parakeet covers 25 European languages. The dictionary stays on this PC.</p></div>
+  </div>
+</section>
+
+<section class="sec reveal" id="s-key">
+  <div class="sh"><p class="eyebrow">04 · Your own key</p><h2>No GPU? Bring a key.</h2><p>Settings → Connection → <b>Bring your own key / endpoint</b>, pick Groq, OpenAI or OpenRouter, and paste your key. Custom takes any OpenAI-compatible URL. Your audio and text go to that provider, and you pay its price.</p></div>
+</section>
+
+<section class="sec reveal" id="s-pick">
+  <div class="sh"><p class="eyebrow">05 · Which one?</p><h2>Start local. Grow into a server.</h2><p>Move to a home server when you want the bigger model or more than one device.</p></div>
+  <table class="tbl">
+    <thead><tr><th></th><th>Home server</th><th>This computer</th><th>Your key</th></tr></thead>
+    <tbody>
+      <tr><td>Clean-up quality</td><td class="y">Best</td><td class="y">Good</td><td class="mid">Depends on model</td></tr>
+      <tr><td>Several devices, one dictionary</td><td class="y">Yes</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Invite family or a team</td><td class="y">Yes</td><td class="no">No</td><td class="no">No</td></tr>
+      <tr><td>Works with no internet</td><td class="mid">On the home network</td><td class="y">Yes</td><td class="no">No</td></tr>
+      <tr><td>Command Mode</td><td class="mid">With a GPU</td><td class="mid">Needs a general model</td><td class="y">Yes</td></tr>
+      <tr><td>Audio stays with you</td><td class="y">Yes</td><td class="y">Yes</td><td class="no">No</td></tr>
+      <tr><td>Cost</td><td class="y">Free</td><td class="y">Free</td><td class="mid">Provider's price</td></tr>
+    </tbody>
+  </table>
+  <h3 style="margin:48px 0 16px;font-size:24px">Downloads, for both chip types</h3>
+  <table class="tbl">
+    <thead><tr><th>Setup</th><th>Intel / AMD (x64)</th><th>ARM64</th></tr></thead>
+    <tbody>
+      <tr><td>Windows app</td><td><code>Japr-win-x64.exe</code></td><td><code>Japr-win-arm64.exe</code></td></tr>
+      <tr><td>This computer only</td><td colspan="2"><code>setup-local.ps1</code>, one file for both</td></tr>
+      <tr><td>Home server (Linux, Docker)</td><td colspan="2"><code>japr-server.tar.gz</code>, one file for both: the images are multi-arch</td></tr>
+      <tr><td>macOS app</td><td colspan="2" class="mid">Next</td></tr>
+    </tbody>
+  </table>
+  <p class="end">From <a href="https://github.com/sivamatic/japr/releases/latest">github.com/sivamatic/japr/releases</a>, with SHA256SUMS.txt and build attestations · Markdown version: <code>docs/topologies.md</code> · Design: <code>docs/design.html</code> · Setup: <code>docs/deployment.md</code></p>
+</section>
+</main>
+
+<script>
+(function(){
+var root=document.documentElement;
+function setLbl(){var d=root.getAttribute('data-hub-theme')==='dark';document.querySelector('.th-ico').innerHTML=d?'&#9728;':'&#9790;';document.querySelector('.th-lbl').textContent=d?'Light':'Dark'}
+setLbl();
+document.getElementById('rail-theme').onclick=function(){var n=root.getAttribute('data-hub-theme')==='dark'?'light':'dark';root.setAttribute('data-hub-theme',n);try{localStorage.setItem('sd-theme',n)}catch(e){}setLbl()};
+document.getElementById('railhint').onclick=function(){document.querySelector('.railnav').classList.toggle('pin')};
+var prog=document.getElementById('prog');
+addEventListener('scroll',function(){var h=document.documentElement;prog.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%'},{passive:true});
+var links=[].slice.call(document.querySelectorAll('.railnav a'));
+var spy=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.dataset.sec===e.target.id)})}})},{rootMargin:'-45% 0px -50% 0px'});
+document.querySelectorAll('section.sec').forEach(function(s){spy.observe(s)});
+var rev=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('show');rev.unobserve(e.target)}})},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(function(s){rev.observe(s)});
+var M={
+ home:{on:['pc','cf','spark'],who:'A household or team with one always-on box',need:'Any Linux box with Docker, x64 or ARM64. An NVIDIA GPU with 24 GB+ for the big model and Command Mode',to:'Your server: directly at home, through Tailscale or Cloudflare Tunnel when away',store:'On the server, shared by every device',speed:'About 1 s (target)'},
+ local:{on:['pc','stt','llm'],who:'One person, one computer',need:'8 GB RAM or more and about 2 GB of disk. Ollama for clean-up',to:'Nowhere. It stays on this PC',store:'On this PC',speed:'About 1 s; 0.3–0.4 s for typical short dictations (measured, ARM64 laptop)'},
+ key:{on:['pc','key'],who:'No GPU, already paying for an API',need:'A Groq, OpenAI or OpenRouter key',to:'That provider',store:'On this PC',speed:'Depends on the provider'}
+};
+function mode(m){var c=M[m];
+ document.querySelectorAll('#seg button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m)});
+ document.querySelectorAll('.mroute,.rlab2').forEach(function(r){r.classList.toggle('on',r.dataset.r===m)});
+ document.querySelectorAll('.mnode').forEach(function(n){var on=c.on.indexOf(n.dataset.n)>=0;n.classList.toggle('dim',!on);n.classList.toggle('on',on)});
+ ['who','need','to','store','speed'].forEach(function(k){document.getElementById('mi-'+k).textContent=c[k]})}
+document.querySelectorAll('#seg button').forEach(function(b){b.onclick=function(){mode(b.dataset.m)}});
+mode('local');
+})();
+</script>
+</body>
+</html>

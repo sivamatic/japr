@@ -1,0 +1,8 @@
+*
+!engine/pyproject.toml
+!engine/README.md
+!engine/dictation_engine/
+!prompts/
+!stt/requirements.txt
+!stt/japr_stt.py
+**/__pycache__

@@ -1,0 +1,146 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  packages: write
+
+jobs:
+  windows:
+    name: Windows app (${{ matrix.rid }})
+    runs-on: windows-latest
+    # The Azure federated credential trusts this environment (see app-factory's windows-signing skill).
+    environment: release
+    strategy:
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        if: matrix.rid == 'win-x64'
+        run: dotnet test apps/windows/tests/Japr.Core.Tests --nologo
+      # Cross-publishes: an x64 runner builds the ARM64 exe too (self-contained, single file).
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          ./apps/windows/publish.ps1 -Runtime ${{ matrix.rid }}
+          $dist = Join-Path $env:GITHUB_WORKSPACE apps/windows/dist
+          Move-Item (Join-Path $dist Japr.exe) (Join-Path $dist 'Japr-${{ matrix.rid }}.exe')
+      # Signing runs once the SIGNING_* and AZURE_* repo variables are set; OIDC, so no secrets are stored.
+      - name: Azure login for signing
+        if: vars.SIGNING_ENDPOINT != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign exe (Azure Artifact Signing)
+        if: vars.SIGNING_ENDPOINT != ''
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\apps\windows\dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify signature
+        if: vars.SIGNING_ENDPOINT != ''
+        shell: pwsh
+        run: |
+          Get-ChildItem apps/windows/dist/*.exe | ForEach-Object {
+            $s = Get-AuthenticodeSignature $_
+            "$($_.Name): $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$($_.Name) is not validly signed" } }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Japr-${{ matrix.rid }}
+          path: apps/windows/dist/Japr-${{ matrix.rid }}.exe
+          if-no-files-found: error
+
+  images:
+    name: Server image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: japr-engine
+            dockerfile: engine/Dockerfile
+          - image: japr-stt
+            dockerfile: stt/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+      # One manifest for x64 and ARM64 Linux, so `docker compose pull` picks the right one on any server.
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Attest image provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    name: GitHub release
+    needs: [windows, images]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: Japr-*
+          merge-multiple: true
+      - name: Server bundle and local setup script
+        run: |
+          mkdir -p bundle/japr-server
+          cp server/docker-compose.yml server/.env.example server/japr-server.sh server/README.md bundle/japr-server/
+          chmod +x bundle/japr-server/japr-server.sh
+          sed -i "s/^JAPR_VERSION=.*/JAPR_VERSION=${GITHUB_REF_NAME#v}/" bundle/japr-server/.env.example
+          (cd bundle && tar -czf ../dist/japr-server.tar.gz japr-server && zip -qr ../dist/japr-server.zip japr-server)
+          cp apps/windows/setup-local.ps1 dist/
+      - name: Checksums
+        run: (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/japr-server.*
+            dist/setup-local.ps1
+      - name: GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: dist/*

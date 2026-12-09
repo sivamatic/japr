@@ -1,0 +1,7 @@
+Japr
+Copyright 2026 The Japr contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository does not include any model weights. The deploy scripts download them from their publishers at install time.
+Their licenses are listed in THIRD_PARTY_NOTICES.md.

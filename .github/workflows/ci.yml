@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: pip install -e engine ruff
+      - name: Lint
+        run: ruff check engine
+      - name: Engine tests
+        run: python -m unittest discover -s engine/tests -v
+      - name: Bench tool tests
+        run: python -m unittest discover -s tests -v
+
+  stt:
+    name: Speech-to-text service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r stt/requirements.txt ruff httpx2  # httpx2: Starlette's TestClient
+      - name: Lint
+        run: ruff check stt
+      - name: Tests
+        run: python -m unittest discover -s stt/tests -v
+
+  images:
+    name: Server image (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: japr-engine
+            dockerfile: engine/Dockerfile
+          - image: japr-stt
+            dockerfile: stt/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build (amd64; the release adds arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          load: true
+          tags: ${{ matrix.image }}:ci
+      - name: Starts and answers /health
+        if: matrix.image == 'japr-engine'
+        run: |
+          docker run -d --name engine-ci -p 8080:8080 -e ENGINE_TOKEN=t -e STT_URL=http://x/v1 -e LLM_URL=http://x/v1 japr-engine:ci
+          for i in $(seq 30); do curl -fs localhost:8080/health && exit 0; sleep 1; done
+          docker logs engine-ci; exit 1
+      - name: Imports
+        if: matrix.image == 'japr-stt'
+        run: docker run --rm --entrypoint python japr-stt:ci -c "import japr_stt, sherpa_onnx, imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+
+  scripts:
+    name: Deploy scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bash syntax
+        run: for f in spark/*.sh server/*.sh; do bash -n "$f"; done
+      - name: ShellCheck
+        run: shellcheck -S warning spark/*.sh server/*.sh
+      - name: Compose config
+        run: |
+          docker compose -f spark/docker-compose.yml --env-file spark/.env.example config -q
+          sed 's/=change-me/=x/' server/.env.example > /tmp/server.env
+          for p in gpu cpu public; do docker compose -f server/docker-compose.yml --env-file /tmp/server.env --profile $p config -q; done
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests
+        run: dotnet test apps/windows/tests/Japr.Core.Tests --nologo
+      - name: Build (warnings are errors)
+        run: dotnet build apps/windows/src/Japr/Japr.csproj -c Release --nologo -warnaserror
