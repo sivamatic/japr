@@ -24,17 +24,17 @@ Thanks for helping. This project is free for everyone forever (see [GOVERNANCE.m
 ## Set up and test
 
 ```powershell
-# Engine (any OS)
-cd engine; python -m venv .venv; .venv\Scripts\pip install -e . ruff
-.venv\Scripts\python -m ruff check .
+# Engine (any OS), from the repo root
+python -m venv .venv; .venv\Scripts\pip install -e engine ruff
+.venv\Scripts\python -m ruff check engine
+.venv\Scripts\python -m unittest discover -s engine\tests
+
+# Bench tool tests (tests\test_bench.py)
 .venv\Scripts\python -m unittest discover -s tests
 
 # Windows app (Windows, .NET 8 SDK)
 dotnet test apps\windows\tests\Japr.Core.Tests
 dotnet build apps\windows\src\Japr\Japr.csproj
-
-# Bench tool
-python -m unittest discover -s tests
 ```
 
 You don't need a GPU to develop. The engine tests use fake model servers. To run the full app on any PC, start the engine and point it at a provider (`STT_URL`, `LLM_URL`, plus keys), or use the built-in Parakeet and Ollama locally.
@@ -43,7 +43,7 @@ You don't need a GPU to develop. The engine tests use fake model servers. To run
 
 1. Fork, then branch from `master`.
 2. Keep PRs small and focused. Add or update tests for behaviour you change.
-3. CI must pass: ruff, engine tests, .NET tests, Windows build, CodeQL.
+3. CI must pass. Branch protection requires Deploy scripts, Engine (Python 3.10 and 3.12) and Windows app; please also fix any CodeQL or other CI failure.
 4. Update the docs in the same PR, and add a line under **Unreleased** in `CHANGELOG.md`.
 5. A committer or maintainer reviews. We aim to respond within 5 business days.
 

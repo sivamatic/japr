@@ -5,6 +5,27 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-09
+
+### Fixed
+
+- `setup-local.ps1` failed on Windows PowerShell 5.1 with `model ... not found` before pulling the clean-up model.
+  5.1 turns a native tool's stderr into a terminating error when `$ErrorActionPreference` is `Stop`; native calls now run with
+  `Continue` and the script checks exit codes. A new CI job runs the script under 5.1 on x64 and ARM64.
+- `japr-server.sh` picked the `gpu` profile on any NVIDIA GPU; it now needs a GPU with 24 GB or more.
+- The llama.cpp containers showed as unhealthy because the image's healthcheck probes port 8080; compose now checks 8000.
+
+### Added
+
+- The home server runs on Windows with Docker Desktop: `japr-server.sh` works from Git Bash and prints the PC's LAN
+  address and Windows paths. See [server/README.md](server/README.md#on-windows).
+
+### Docs
+
+- Corrected the public docs: privacy and security details (unsent recordings, context sent per mode, logs), licences
+  of bundled components, preset names and the 12 GB RAM cutoff, OpenRouter (clean-up only), server updates and the
+  DGX Spark, Cloudflare steps, and measured-versus-unverified performance figures.
+
 ## [0.2.1] - 2026-12-08
 
 First public release.
@@ -34,7 +55,7 @@ First public release.
 
 ### Downloads
 
-- `Japr-win-x64.exe`, `Japr-win-arm64.exe`, `setup-local.ps1`, `japr-server.tar.gz`/`.zip`, `SHA256SUMS`, and
+- `Japr-win-x64.exe`, `Japr-win-arm64.exe`, `setup-local.ps1`, `japr-server.tar.gz`/`.zip`, `SHA256SUMS.txt`, and
   multi-arch images `ghcr.io/sivamatic/japr-engine` and `ghcr.io/sivamatic/japr-stt` (linux/amd64, linux/arm64).
 
 ### Project
@@ -43,5 +64,6 @@ First public release.
 - CI, CodeQL, Dependabot, and a release workflow with build provenance attestation.
 - The OpenWhispr Text Edit models are AGPL-3.0; Japr does not ship or modify them. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-[Unreleased]: https://github.com/sivamatic/japr/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/sivamatic/japr/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/sivamatic/japr/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/sivamatic/japr/releases/tag/v0.2.1

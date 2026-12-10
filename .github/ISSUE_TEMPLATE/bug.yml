@@ -11,14 +11,14 @@ body:
     id: part
     attributes:
       label: Which part?
-      options: [Windows app, Engine, Spark deploy scripts, Cloudflare tunnel, Sharing (invites/limits), Docs, Other]
+      options: [Windows app, Engine, Home server (server/), Spark deploy scripts, Cloudflare tunnel, Sharing (invites/limits), Docs, Other]
     validations:
       required: true
   - type: dropdown
     id: mode
     attributes:
       label: Connection mode
-      options: [My own engine, A shared engine (invite), Bring your own key, Free local preset (Speaches/Ollama), Not sure]
+      options: [My own engine, A shared engine (invite), Bring your own key, This computer only (built-in Parakeet + Ollama), Not sure]
   - type: input
     id: version
     attributes:
@@ -43,5 +43,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: App log at %APPDATA%\Japr\logs\japr.log, or `journalctl --user -u dictation-engine -n 100`.
+      description: App log at %APPDATA%\Japr\logs\japr.log, `./japr-server.sh logs` on the home server, or `journalctl --user -u dictation-engine -n 100` on the Spark.
       render: text

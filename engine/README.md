@@ -1,6 +1,6 @@
 # Dictation engine
 
-The shared brain. Every client (Windows, macOS, Android, OpenWhispr) calls this one service on the home server.
+The shared brain. Every client (Windows today; macOS and Android planned) calls this one service on the home server.
 
 ## Run locally
 
@@ -10,6 +10,8 @@ $env:STT_URL="http://<spark>:8010/v1"; $env:LLM_URL="http://<spark>:8000/v1"; $e
 $env:ENGINE_TOKEN="dev-token"
 dictation-engine --port 8080
 ```
+
+To point a dev engine at a Spark from another machine like this, the Spark needs `MODEL_BIND` set to its LAN or Tailscale IP (the default, `127.0.0.1`, keeps the model servers local), and `LLM_API_KEY` is the Spark's key from `spark/.env`.
 
 On a DGX Spark, `spark/setup-spark.sh` installs it as the `dictation-engine` systemd user service. On any other Linux box it runs as the `ghcr.io/sivamatic/japr-engine` image ([server/](../server/README.md)).
 

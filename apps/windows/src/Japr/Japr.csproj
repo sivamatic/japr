@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Japr</RootNamespace>
     <AssemblyName>Japr</AssemblyName>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Product>Japr</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

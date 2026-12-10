@@ -16,6 +16,13 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
+# Windows PowerShell 5.1 turns a native tool's stderr into an error record, which "Stop" makes fatal even when the
+# tool succeeds or the failure is expected. Run native tools through this and check $LASTEXITCODE instead.
+function Invoke-Native([scriptblock]$Command) {
+    $ErrorActionPreference = "Continue"
+    & $Command
+}
+
 $arch = if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64") { "arm64" } else { "x64" }
 $appDir = Join-Path $env:LOCALAPPDATA "Programs\Japr"
 $exe = Join-Path $appDir "Japr.exe"
@@ -39,7 +46,7 @@ else {
         $asset = $rel.assets | Where-Object name -eq "Japr-win-$arch.exe"
         if (-not $asset) { $asset = $rel.assets | Where-Object name -eq "Japr.exe" }
         if (-not $asset) { throw "No Windows build in release $($rel.tag_name)" }
-        curl.exe -fL --progress-bar -o $exe $asset.browser_download_url
+        Invoke-Native { curl.exe -fL --progress-bar -o $exe $asset.browser_download_url }
         if ($LASTEXITCODE) { throw "download failed" }
         $sums = $rel.assets | Where-Object name -eq "SHA256SUMS.txt"
         if ($sums) {
@@ -58,10 +65,10 @@ if (-not $ollama) {
     if (-not (Test-Path $candidate)) {
         Write-Host "== Installing Ollama"
         if (Get-Command winget -ErrorAction SilentlyContinue) {
-            winget install --id Ollama.Ollama -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
+            Invoke-Native { winget install --id Ollama.Ollama -e --silent --accept-source-agreements --accept-package-agreements | Out-Host }
         } else {
             $setup = Join-Path $env:TEMP "OllamaSetup.exe"
-            curl.exe -fL --progress-bar -o $setup https://ollama.com/download/OllamaSetup.exe
+            Invoke-Native { curl.exe -fL --progress-bar -o $setup https://ollama.com/download/OllamaSetup.exe }
             Start-Process $setup -ArgumentList "/VERYSILENT", "/NORESTART" -Wait
             Remove-Item $setup
         }
@@ -85,15 +92,15 @@ $models = @{
     "4b"   = @("hf.co/OpenWhispr/openwhispr-text-edit-4b-GGUF:Q4_K_M", "Ollama on this PC: OpenWhispr 4B, GPU (free)")
 }
 $llm, $llmProvider = $models[$Model]
-& $ollama.Source show $llm *> $null
+Invoke-Native { & $ollama.Source show $llm *> $null }
 if ($LASTEXITCODE -eq 0) { Write-Host "== $llm is already in Ollama" }
 else {
     Write-Host "== Pulling $llm"
-    & $ollama.Source pull $llm
+    Invoke-Native { & $ollama.Source pull $llm }
     if ($LASTEXITCODE) {
         # Some Ollama builds reject hf.co when Hugging Face redirects auth to huggingface.co; the long name works.
         $llm = $llm -replace "^hf\.co/", "huggingface.co/"
-        & $ollama.Source pull $llm
+        Invoke-Native { & $ollama.Source pull $llm }
         if ($LASTEXITCODE) { throw "ollama pull failed" }
         $llmProvider = "Custom"
     }
@@ -113,7 +120,7 @@ foreach ($name in $files.Keys) {
     $size, $sha = $files[$name]
     if ((Test-Path $path) -and (Get-Item $path).Length -eq $size) { continue }
     Write-Host "== Downloading Parakeet $name"
-    curl.exe -fL --progress-bar -o "$path.part" ($repo + $name)
+    Invoke-Native { curl.exe -fL --progress-bar -o "$path.part" ($repo + $name) }
     if ($LASTEXITCODE) { throw "download failed: $name" }
     if ((Get-FileHash "$path.part" -Algorithm SHA256).Hash.ToLower() -ne $sha) { Remove-Item "$path.part"; throw "$name failed the SHA-256 check" }
     Move-Item -Force "$path.part" $path

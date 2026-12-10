@@ -9,7 +9,7 @@ Every shortcut in the Windows app can be changed. Open the hub (tray icon → **
 | **Dictate** | Hold `Ctrl + Win` | Talk while holding, let go to insert. Can be set to **Tap to start and stop**. |
 | **Lock hands-free** | `Space` (while holding Dictate) | Keeps listening after you let go. |
 | **Hands-free** | Off | Starts listening without holding anything. **Press** or **Double-tap**. |
-| **Command Mode** | Hold `Ctrl + Alt + Win` | Select text, say what to change ("make it shorter"). Hold or tap to toggle. |
+| **Command Mode** | Hold `Ctrl + Alt + Win` | Select text, say what to change ("make it shorter"). Hold or tap, following the Dictate setting. |
 | **Cancel** | `Esc` (while listening) | Throws the recording away. |
 | **Paste last** | `Alt + Shift + Z` | Pastes the last result again, or retries it if it failed. |
 
@@ -56,7 +56,7 @@ The page checks your shortcuts as you change them. Nothing is saved while an err
 
 ## Practice mode
 
-Turn on **Practice mode** to try your shortcuts safely. The page shows each action as it is detected ("Dictate started", "Inserted", "Discarded") and the current state. It records nothing and types nothing. Practice mode turns off when you leave the page.
+Turn on **Practice mode** to try your shortcuts safely. The page shows each action as it is detected ("Started listening (hold).", "Would insert the text.", "Cancelled.") and the current state. It records nothing and types nothing. Practice mode turns off when you leave the page.
 
 ## Small things that matter
 

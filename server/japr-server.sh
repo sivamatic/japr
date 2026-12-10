@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Japr home server from prebuilt images, on any x86-64 or ARM64 Linux box with Docker.
+# Japr home server from prebuilt images, on an x86-64 or ARM64 Linux box with Docker,
+# or on Windows with Docker Desktop (run it from Git Bash).
 #
-#   ./server/japr-server.sh            # start (GPU if nvidia-smi works, otherwise CPU)
+#   ./server/japr-server.sh            # start (GPU if an NVIDIA GPU has 24 GB+, otherwise CPU)
 #   ./server/japr-server.sh gpu|cpu    # force a profile
 #   ./server/japr-server.sh stop       # stop everything
 #   ./server/japr-server.sh update     # pull newer images and restart
@@ -33,7 +34,9 @@ source "$ENV_FILE"
 
 cmd="${1:-auto}"
 if [[ "$cmd" == "auto" ]]; then
-  if command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1; then cmd=gpu; else cmd=cpu; fi
+  # The gpu profile's model needs a 24 GB GPU (about 24,500 MiB reported); smaller cards get the cpu profile.
+  vram="$( (nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null || true) | sort -n | tail -1 | tr -dc '0-9')"
+  if (( ${vram:-0} >= 23000 )); then cmd=gpu; else cmd=cpu; fi
 fi
 
 profiles=(--profile gpu --profile cpu --profile public)
@@ -49,7 +52,7 @@ esac
 echo "$cmd" > "$DIR/.profile"
 
 if [[ "$cmd" == "gpu" ]]; then
-  docker info 2>/dev/null | grep -qi nvidia ||
+  grep -qi nvidia <<<"$(docker info 2>/dev/null)" ||
     echo "warning: Docker has no NVIDIA runtime. Install the NVIDIA Container Toolkit if the LLM fails to start."
   export LLM_PROMPT_SHAPE="${LLM_PROMPT_SHAPE:-japr}"
 else
@@ -82,15 +85,24 @@ wait_for "speech-to-text (first start downloads 670 MB)" http://stt:8000/health
 wait_for "clean-up model (first start downloads 1-18 GB)" http://llm:8000/health
 
 host="${ENGINE_BIND:-0.0.0.0}"
-[[ "$host" == "0.0.0.0" ]] && host="$( (hostname -I 2>/dev/null || true) | awk '{print $1}')"
+if [[ "$host" == "0.0.0.0" ]]; then
+  if [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]] || grep -qi microsoft /proc/version 2>/dev/null; then
+    # Docker Desktop on Windows publishes the port on Windows itself, not inside WSL.
+    host="$( (powershell.exe -NoProfile -Command \
+      '(Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress' 2>/dev/null || true) | tr -d '\r' | head -1)"
+  else
+    host="$( (hostname -I 2>/dev/null || true) | awk '{print $1}')"
+  fi
+fi
 [[ -n "$host" && "$host" != "0.0.0.0" ]] || host="$(hostname 2>/dev/null || echo localhost)"
 url="${PUBLIC_URL:-http://$host:${ENGINE_PORT:-8080}}"
+winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 
 cat <<EOF
 
 Japr server is running ($cmd).
 On each computer: Japr > Settings > Connection > My home server (private)
   Engine URL:   $url
-  Engine token: ENGINE_TOKEN in $ENV_FILE
-Give someone their own token: docker compose -f $DIR/docker-compose.yml exec engine dictation-engine users add <name>
+  Engine token: ENGINE_TOKEN in $(winpath "$ENV_FILE")
+Give someone their own token: docker compose -f $(winpath "$DIR/docker-compose.yml") exec engine dictation-engine users add <name>
 EOF

@@ -43,7 +43,7 @@ The hub window (tray icon → Open) has these pages:
 | **Bring your own key**: OpenAI | Pick OpenAI for both halves. Defaults: `gpt-4o-mini-transcribe` and `gpt-4.1-mini` | OpenAI |
 | **Bring your own key**: mixed | For example Groq for speech-to-text and OpenRouter for clean-up | Both providers |
 | **Bring your own endpoint** | Choose Custom and enter any OpenAI-compatible base URL, key and model. This covers vLLM, llama-server, LM Studio, Ollama's `/v1`, or a proxy | Wherever you point it |
-| **Spark model servers directly** (LAN) | Choose "Spark model servers (LAN)" for speech-to-text and "Spark llama-server (LAN)" for clean-up | Your Spark, without the engine |
+| **Spark model servers directly** (LAN) | Choose "Spark model servers (LAN)" for speech-to-text and "Spark llama-server (LAN)" for clean-up, and paste the Spark's `LLM_API_KEY` as the clean-up key. The Spark must have `MODEL_BIND` set to its LAN or Tailscale IP first (the default, `127.0.0.1`, only lets the engine reach them) | Your Spark, without the engine |
 | **Nothing but this PC** (free, no key) | Speech-to-text: "Parakeet on this PC (built-in, free)". Clean-up: one of the "Ollama on this PC: OpenWhispr" presets, after installing Ollama and running the `ollama pull` below | This PC only |
 
 ### On-device setup
@@ -52,11 +52,13 @@ One step: run `setup-local.ps1` from the latest release (`powershell -ExecutionP
 
 1. Install [Ollama](https://ollama.com) and pull the clean-up model that fits your PC:
 
-   | Preset | Pull | Best for | Our test (20 cases) |
+   | Preset | Pull | Best for | Our internal test (20 cases, one ARM64 laptop) |
    | --- | --- | --- | --- |
-   | OpenWhispr 0.8B | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF:Q8_0` | 8 GB RAM, no GPU | 19/20, 175 ms |
-   | OpenWhispr 2B (default) | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-2b-GGUF:Q4_K_M` | 16 GB RAM | 19/20, 206 ms |
-   | OpenWhispr 4B | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-4b-GGUF:Q4_K_M` | A GPU or Apple-class NPU, 16 GB+ | 19/20, 305 ms; best at code style |
+   | OpenWhispr 0.8B | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF:Q8_0` | Under 12 GB RAM, no GPU | 19/20, 175 ms |
+   | OpenWhispr 2B (default) | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-2b-GGUF:Q4_K_M` | 12 GB RAM or more | 19/20, 206 ms |
+   | OpenWhispr 4B | `ollama pull hf.co/OpenWhispr/openwhispr-text-edit-4b-GGUF:Q4_K_M` | A GPU, 16 GB+ | 19/20, 305 ms; best at code style |
+
+   The test numbers come from our internal test set (not `tools/eval_cases.jsonl`) on one ARM64 laptop. Your results will vary.
 
 2. Pick the presets and click **Save and test**. The first time, it downloads the Parakeet speech model (670 MB, checked against pinned SHA-256 hashes) into `%APPDATA%\Japr\models`.
 
@@ -88,11 +90,11 @@ Requirements: Windows 10 or 11 and the .NET 8 SDK. The only NuGet package outsid
 cd apps\windows
 dotnet test tests\Japr.Core.Tests          # 85 unit tests
 dotnet run --project src\Japr              # debug run
-.\publish.ps1 -Test                                  # dist\Japr.exe (single file, ~75 MB, no .NET needed; this PC's architecture)
+.\publish.ps1 -Test                                  # dist\Japr.exe (single file, ~80 MB, no .NET needed; this PC's architecture)
 .\publish.ps1 -Runtime win-arm64                     # or win-x64: cross-build for the other architecture
 ```
 
-To start it at sign-in, tick "Start Japr when I sign in". This adds `"…\Japr.exe" --background` to `HKCU\…\Run`. With `--background`, the app starts in the tray only, unless it isn't connected yet.
+Japr starts at sign-in by default; untick "Start Japr when I sign in" to stop it. The setting adds `"…\Japr.exe" --background` to `HKCU\…\Run`. With `--background`, the app starts in the tray only, unless it isn't connected yet.
 
 The live test against a running engine is skipped unless you set its environment variables:
 
@@ -107,7 +109,7 @@ dotnet test tests\Japr.Core.Tests --filter LiveEngineTests
 | --- | --- |
 | Settings | `%APPDATA%\Japr\settings.json`. The token and keys are encrypted with Windows DPAPI for your user |
 | BYOK dictionary, snippets, styles, history | `%APPDATA%\Japr\local-store.json` (history capped at 5,000) |
-| Log | `%APPDATA%\Japr\logs\japr.log`. It records timings, app names and errors, never your text |
+| Log | `%APPDATA%\Japr\logs\japr.log`. It records timings, app names, errors (exception messages, which can include a provider's reply) and words learned for the dictionary. It doesn't record the dictated text |
 | Unsent recordings | `%APPDATA%\Japr\pending`. Only recordings that failed to send, encrypted with DPAPI, deleted once sent or after 7 days (50 at most) |
 | Built-in speech model | `%APPDATA%\Japr\models` (670 MB, only if you pick "Parakeet on this PC") |
 | Portable or test profile | Set `JAPR_HOME` to use another folder |

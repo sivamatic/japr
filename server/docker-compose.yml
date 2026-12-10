@@ -1,12 +1,14 @@
-# Japr home server from prebuilt images. Works on x86-64 and ARM64 Linux.
+# Japr home server from prebuilt images. Works on x86-64 and ARM64 Linux, and on Windows with Docker Desktop.
 #
 #   cp server/.env.example server/.env        # then set ENGINE_TOKEN and LLM_API_KEY
 #   docker compose -f server/docker-compose.yml --env-file server/.env --profile gpu up -d
 #
 # Pick one profile:
-#   gpu  NVIDIA GPU with 24 GB+ (RTX 3090/4090/5090, DGX Spark): Qwen3-30B-A3B clean-up.
-#        Needs the NVIDIA Container Toolkit.
+#   gpu  NVIDIA GPU with 24 GB+ (RTX 3090/4090/5090): Qwen3-30B-A3B clean-up.
+#        Needs the NVIDIA Container Toolkit. The server-cuda image is CUDA 12; a DGX Spark (GB10) needs
+#        CUDA 13, so use spark/deploy.sh there.
 #   cpu  No GPU (mini PC, NAS): OpenWhispr 2B clean-up on the CPU. Command Mode needs the gpu profile.
+#        With plain docker compose, set LLM_PROMPT_SHAPE=openwhispr in .env (japr-server.sh does it for you).
 # Add --profile public to also start the Cloudflare Tunnel (set CLOUDFLARE_TUNNEL_TOKEN).
 #
 # Only the engine port is published. Speech-to-text and the LLM stay on the internal Docker network.
@@ -52,6 +54,12 @@ services:
       -hf ${LLM_MODEL_HF:-unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q4_K_M} --alias cleanup
       --host 0.0.0.0 --port 8000 --api-key ${LLM_API_KEY}
       -ngl 999 -fa on --ctx-size 8192 --parallel 2 --cache-reuse 256 --reasoning-budget 0 --jinja --no-webui
+    # The image's own healthcheck probes port 8080; this server listens on 8000.
+    healthcheck: &llm-health
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30m
     volumes:
       - llm-models:/models
     deploy:
@@ -75,6 +83,7 @@ services:
       -hf ${LLM_MODEL_HF_CPU:-OpenWhispr/openwhispr-text-edit-2b-GGUF:Q4_K_M} --alias cleanup
       --host 0.0.0.0 --port 8000 --api-key ${LLM_API_KEY}
       --ctx-size 4096 --parallel 2 --cache-reuse 256 --reasoning-budget 0 --jinja --no-webui
+    healthcheck: *llm-health
     volumes:
       - llm-models:/models
 

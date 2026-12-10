@@ -1,23 +1,29 @@
 # Share your engine for free
 
-If you have a GPU running the engine, you can give friends, family or a team free dictation. Each person gets:
+If you run a Japr server, you can give friends, family or a team free dictation. Each person gets:
 
 - their own token (only a SHA-256 hash is stored on the engine)
 - a daily limit in minutes of speech (`0` means no limit)
-- a private dictionary, snippets, styles and history, stored in `~/.dictation-engine/users/<name>/`
+- a private dictionary, snippets, styles and history, stored in `/data/users/<name>/` in the `engine-data` Docker volume on a home server, or `~/.dictation-engine/users/<name>/` on a DGX Spark
 
 You keep the owner token (`ENGINE_TOKEN`), which has no limit and sees only your own data.
 
 ## 1. Invite someone
 
-Run on the engine machine:
+Run on the engine machine. On a home server, from the `japr-server` folder:
+
+```bash
+docker compose -f docker-compose.yml exec engine dictation-engine users add priya --minutes 60
+```
+
+On a DGX Spark, from a git clone (`git clone https://github.com/sivamatic/japr`) after `spark/setup-spark.sh` has set up the engine:
 
 ```bash
 ./spark/share.sh add priya --minutes 60
 ```
 
-It prints one line, for example `https://dictation.example.com#token=sd_...`. Send it privately.
-The token is shown once. If it is lost, run `./spark/share.sh reset-token priya`.
+It prints the token and an invite line, for example `https://dictation.example.com#token=sd_...` (the invite needs `PUBLIC_URL` in `server/.env` or `PUBLIC_HOSTNAME` in `spark/.env`). Send it privately.
+The token is shown once. If it is lost, issue a new one with `reset-token` (below).
 
 ## 2. They connect
 
@@ -25,6 +31,8 @@ In the Windows app, open **Settings > Connection**, paste the whole line into **
 The app splits out the token and shows something like `as priya · 3.3 of 60 min used today`.
 
 ## 3. Manage people
+
+On a home server, replace `./spark/share.sh` with `docker compose -f docker-compose.yml exec engine dictation-engine users`.
 
 | Command | What it does |
 | --- | --- |
@@ -46,7 +54,7 @@ Changes apply right away; no restart needed. Usage resets at midnight UTC.
 
 - **The host can technically see what you dictate.** Their GPU runs the models. Only join engines run by people
   you trust, and tell the people you invite what you store. History text is kept by default; set `HISTORY_ENABLED=0` in
-  `spark/.env` to keep only timings and word counts. Each person can clear their own history at any time.
+  `server/.env` (home server) or `spark/.env` (DGX Spark) to keep only timings and word counts. Each person can clear their own history at any time.
 - People you invite cannot see each other's data or yours.
 - Put the engine behind the Cloudflare Tunnel, not an open port. Consider a Cloudflare rate-limiting rule on
   `/v1/*` as a second guard.
