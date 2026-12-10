@@ -24,7 +24,7 @@ We credit reporters in the advisory unless you ask us not to.
 
 - The engine (`engine/`): auth bypass, reading another shared user's data, getting around the daily limit, upload limits, injection into upstream calls.
 - The apps (`apps/`): secret storage (DPAPI on Windows), leaking text or audio, unsafe text injection, auto-update or install paths.
-- Deploy scripts (`spark/`): ports exposed by default, secrets written to logs, unsafe permissions.
+- Deploy scripts and images (`spark/`, `server/`, `stt/`): ports exposed by default, secrets written to logs, unsafe permissions.
 
 ## Out of scope
 
@@ -37,7 +37,8 @@ We credit reporters in the advisory unless you ask us not to.
 - **Engine tokens:**
   - Compared in constant time.
   - Shared-user tokens are stored only as SHA-256 hashes, and every user's hash is checked so timing doesn't reveal which one matched.
-- **Model servers** (Parakeet, llama-server) listen on `127.0.0.1` by default (`MODEL_BIND`), so only the engine can reach them. The engine is published through the Cloudflare Tunnel, which needs no inbound ports.
-- **Audio** is never written to disk. Uploads are capped at 25 MB.
+- **Model servers** (Parakeet, llama-server): on the Spark they listen on `127.0.0.1` by default (`MODEL_BIND`); with `server/` they stay on the internal Docker network. Either way only the engine can reach them.
+- **The engine** listens on `0.0.0.0:8080` by default (`SPARK_BIND` on the Spark, `ENGINE_BIND` in `server/`), in plain HTTP, so anyone on the LAN can reach it; the token protects every route except `/health`. Set the bind address to a Tailscale IP to limit it, and don't forward the port on your router. The Cloudflare Tunnel publishes it over HTTPS without inbound ports.
+- **Audio:** the engine doesn't keep it, and uploads are capped at 25 MB. Uploads over 1 MB are briefly spooled to a temporary file that is deleted when the request ends. The Windows app keeps recordings that fail to send in `%APPDATA%\Japr\pending`, encrypted with DPAPI, for up to 7 days; this can be turned off in Settings.
 - **App secrets** are encrypted with Windows DPAPI for the current user.
-- **CI** runs CodeQL and Dependabot. Branch protection on `master` requires CI to pass and blocks force pushes.
+- **CI** runs CodeQL and Dependabot. Branch protection on `master` blocks force pushes and requires these checks to pass: Deploy scripts, Engine (Python 3.10), Engine (Python 3.12) and Windows app.

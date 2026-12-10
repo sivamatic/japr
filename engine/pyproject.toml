@@ -1,6 +1,6 @@
 [project]
 name = "dictation-engine"
-version = "0.2.1"
+version = "0.2.2"
 description = "Self-hosted dictation engine: speech-to-text plus LLM clean-up, shared by all your devices"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }

@@ -6,7 +6,7 @@ These rules bind the project. Changing them needs every maintainer to agree and 
 
 1. **No one pays to use this project.** No paid tiers, no feature gates, no "pro" build, no hosted plan we charge for.
 2. **No telemetry.** The apps and the engine never send usage, crash or analytics data anywhere. Network calls go only to the engine or providers the user configured.
-3. **Your data stays where you put it.** Audio is not stored. Text history is on by default, lives only on the engine or device the user chose, and can be turned off or deleted.
+3. **Your data stays where you put it.** Audio is not stored, except recordings that fail to send, which the Windows app keeps encrypted on the PC with their context for up to 7 days (this can be turned off). Text history is on by default, lives only on the engine or device the user chose, and can be turned off or deleted.
 4. **No API keys in the code.** We never ship a shared key. Free access comes from local models, your own GPU, or someone who shares theirs (see [docs/sharing.md](docs/sharing.md)).
 5. **Open by default.** Code, models, prompts, evals and decisions are public. Decisions are recorded as ADRs in [docs/decisions.md](docs/decisions.md).
 

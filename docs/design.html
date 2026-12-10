@@ -122,7 +122,7 @@ h3{margin:0;font:650 21px/1.25 var(--display);letter-spacing:-.01em}
 .arrow{width:64px;height:64px;display:grid;place-items:center}
 .arrow svg{width:44px;height:44px;stroke:var(--acc);stroke-width:2.4;fill:none}
 .arrow svg path{stroke-dasharray:6 6;animation:dash .8s linear infinite}
-.why{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.why{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
 @media(max-width:860px){.why{grid-template-columns:1fr}}
 .why .card{padding:22px 24px}.why p{margin:6px 0 0;color:var(--ink3);font-size:17.5px}
 /* zones */
@@ -234,15 +234,15 @@ code{font-size:max(.86em,14.5px)}
 <section class="hero sec reveal" id="s-hero" style="margin-top:0">
   <p class="eyebrow">Design and architecture</p>
   <h1>Speak anywhere.<br>Get clean text.</h1>
-  <p class="lede">Your PC records. Your DGX Spark listens, then polishes. The text lands where you were typing.</p>
-  <div class="heroimg"><img src="img/hero.webp" alt="Laptop with microphone, a secure cloud tunnel, and the Spark box with two model chips, connected by a blue line that returns clean text to the laptop"></div>
+  <p class="lede">Your PC records. Your home server (e.g. a DGX Spark) listens, then polishes. The text lands where you were typing.</p>
+  <div class="heroimg"><img src="img/hero.webp" alt="Laptop with microphone, a secure cloud tunnel, and a home server (e.g. a DGX Spark) with two model chips, connected by a blue line that returns clean text to the laptop"></div>
   <div class="kpis">
     <div class="kpi on"><b data-count="2">0</b><span>models on one GPU box</span></div>
     <div class="kpi"><b data-count="0">0</b><span>inbound ports opened</span></div>
     <div class="kpi"><b>&lt;1 s</b><span>target, release to text</span></div>
     <div class="kpi"><b data-count="4">0</b><span>ways to connect</span></div>
   </div>
-  <div class="fix"><div class="n">!</div><p><b>With a Spark, the app runs no models.</b> It records audio and reads where you're typing; Parakeet and Qwen run on the Spark and the app gets back finished text. Without a Spark, the app can run Parakeet itself and use OpenWhispr 2B in Ollama on the same PC. See <a href="topologies.html">three ways to run it</a>.</p></div>
+  <div class="fix"><div class="n">!</div><p><b>With a home server, the app runs no models.</b> It records audio and reads where you're typing; Parakeet and Qwen run on the server (e.g. a DGX Spark) and the app gets back finished text. Without a server, the app can run Parakeet itself and use OpenWhispr (0.8B or 2B) in Ollama on the same PC. See <a href="topologies.html">three ways to run it</a>.</p></div>
 </section>
 
 <section class="sec reveal" id="s-flow">
@@ -350,7 +350,7 @@ var S={engine:[
  1:['The app takes over the engine\u2019s job','Nothing is sent yet. The app runs the same rules itself, using the settings and dictionary on this PC.','< 5 ms',P+'SET UP IN THE APP'+C+'<span class="k">speech</span>  <span class="s">your speech URL + key</span>\n<span class="k">chat</span>    <span class="s">your chat URL + key</span>'],
  2:['Your speech provider writes it down','The app sends the audio, with your key, to the speech URL you set: Groq, OpenAI, or any OpenAI-compatible server. With \u201cParakeet on this PC\u201d it never leaves: the app transcribes it itself.','depends on provider',P+'POST {speech url}/audio/transcriptions'+C+'<span class="s">um so lets meet tuesday no wait wednesday at three press enter</span>'],
  3:['The app prepares the prompt','Same rules as the engine, on this PC: it cuts off "press enter" as an action, swaps snippet cues for placeholders and picks your style. Snippet-only text, or two words or fewer, skips the chat model.','< 5 ms',P+'PREPARED ON THIS PC'+C+'<span class="k">action</span>  <span class="s">enter</span>\n<span class="k">style</span>   <span class="s">casual</span> <span class="d">(work chat)</span>'],
- 4:['Your chat model cleans it up','The app sends your chat provider the transcript, your style, up to 300 dictionary terms and the last 600 characters of the field. Never the audio. Your dictionary is stored on this PC, but its terms do go out in this request.','depends on provider',P+'POST {chat url}/chat/completions'+C+'<span class="k">sends</span>   <span class="d">transcript · style · terms: Priya · field "Hi Priya,"</span>\n<span class="k">returns</span> <span class="s">Let\u2019s meet Wednesday at 3.</span>'],
+ 4:['Your chat model cleans it up','The app sends your chat provider the transcript, your style, up to 300 dictionary terms and, for general models, the last 600 characters of the field (OpenWhispr models get no field text, except in the code style). Never the audio. Your dictionary is stored on this PC, but its terms do go out in this request.','depends on provider',P+'POST {chat url}/chat/completions'+C+'<span class="k">sends</span>   <span class="d">transcript · style · terms: Priya · field "Hi Priya,"</span>\n<span class="k">returns</span> <span class="s">Let\u2019s meet Wednesday at 3.</span>'],
  5:['The app finishes the text','Snippets go back in and the dictation is logged on this PC. Keep history decides whether the text is kept.','< 5 ms',P+'RESULT'+C+'<span class="k">text</span>    <span class="s">"Let\u2019s meet Wednesday at 3."</span>\n<span class="k">action</span>  <span class="s">enter</span>'],
  8:['The app adds the word to your dictionary','New words go into the dictionary on this PC and into future chat prompts. Nothing is sent to learn.','background',P+'LEARNED ON THIS PC'+C+'[<span class="s">"Kubernetes"</span>]']
 }};
@@ -422,9 +422,8 @@ setMode('engine');
     </div>
   </div>
   <div class="why">
-    <div class="card"><h3>Same as Wispr</h3><p>Wispr also pairs a speech model with an LLM for polish.</p></div>
     <div class="card"><h3>Swap either half</h3><p>Parakeet ↔ Whisper. Qwen ↔ any OpenAI-style model. Your own key uses the same split.</p></div>
-    <div class="card"><h3>One model later?</h3><p>Canary-Qwen-2.5B or Voxtral could merge both. Try them with <code>bench/</code> first.</p></div>
+    <div class="card"><h3>One model later?</h3><p>Canary-Qwen-2.5B or Voxtral could merge both. Try them with <code>tools/dictation_bench.py</code> first.</p></div>
   </div>
 </section>
 
@@ -434,17 +433,22 @@ setMode('engine');
     <div class="zcard"><div class="zt">Your devices</div><div class="zitems">
       <div class="zi"><div class="tile"><img src="img/windows.webp" alt=""></div><div><b>Windows app</b><span>Mic · your shortcuts · paste</span></div></div>
       <div class="zi"><div class="tile"><img src="img/windows.webp" alt="" style="opacity:.6"></div><div><b>macOS app</b><span>Next</span></div></div>
-      <div class="zi"><div class="tile"><img src="img/android.webp" alt=""></div><div><b>Android</b><span>Later</span></div></div>
+      <div class="zi"><div class="tile"><img src="img/android.webp" alt=""></div><div><b>Android keyboard</b><span>Planned</span></div></div>
     </div></div>
     <div class="zcard"><div class="zt">Cloudflare edge</div><div class="zitems">
       <div class="zi pub"><div class="tile"><img src="img/tunnel.webp" alt=""></div><div><b>Tunnel</b><span>HTTPS in, outbound-only</span></div></div>
       <div class="zi"><div class="tile"><img src="img/byok.webp" alt=""></div><div><b>Access</b><span>Optional service token</span></div></div>
     </div></div>
-    <div class="zcard"><div class="zt">DGX Spark · 128 GB</div><div class="zitems">
+    <div class="zcard"><div class="zt">Home server · DGX Spark 128 GB shown</div><div class="zitems">
       <div class="zi pub"><div class="tile"><img src="img/spark.webp" alt=""></div><div><b>Engine</b><span>Prompts · dictionary · history</span></div><div class="port">:8080</div></div>
       <div class="zi"><div class="tile"><img src="img/stt.webp" alt=""></div><div><b>Parakeet</b><span>Docker</span></div><div class="port">:8010 private</div></div>
       <div class="zi"><div class="tile"><img src="img/llm.webp" alt=""></div><div><b>Qwen3 · llama-server</b><span>systemd</span></div><div class="port">:8000 private</div></div>
       <div class="zi"><div class="tile"><img src="img/tunnel.webp" alt=""></div><div><b>cloudflared</b><span>Docker, dials out</span></div><div class="port">no port</div></div>
+    </div></div>
+    <div class="zcard" style="grid-column:1/-1"><div class="zt">This computer only</div><div class="zitems">
+      <div class="zi"><div class="tile"><img src="img/windows.webp" alt=""></div><div><b>Windows app</b><span>Built-in engine: styles, dictionary, snippets</span></div></div>
+      <div class="zi"><div class="tile"><img src="img/stt.webp" alt=""></div><div><b>Parakeet</b><span>Built in</span></div></div>
+      <div class="zi"><div class="tile"><img src="img/llm.webp" alt=""></div><div><b>Ollama</b><span>OpenWhispr 0.8B or 2B</span></div></div>
     </div></div>
   </div>
 </section>
@@ -484,16 +488,17 @@ setMode('engine');
 </section>
 
 <section class="sec reveal" id="s-sec">
-  <div class="sh"><p class="eyebrow">06 · Security</p><h2>Five rings around the GPU.</h2><p>Each one stops something different. Hover to see what.</p></div>
+  <div class="sh"><p class="eyebrow">06 · Security</p><h2>Six rings around the GPU.</h2><p>Each one stops something different. Hover to see what.</p></div>
   <div class="ringwrap">
     <svg viewBox="0 0 440 440" role="img" aria-label="Security layers" style="width:100%;max-width:460px;margin:0 auto;display:block" id="rings">
       <circle class="ring" data-l="0" cx="220" cy="220" r="210"/>
-      <circle class="ring" data-l="1" cx="220" cy="220" r="172"/>
-      <circle class="ring" data-l="2" cx="220" cy="220" r="134"/>
-      <circle class="ring" data-l="3" cx="220" cy="220" r="96"/>
-      <circle class="ring" data-l="4" cx="220" cy="220" r="60"/>
-      <text class="rlab" x="220" y="33">TLS edge</text><text class="rlab" x="220" y="71">Access</text><text class="rlab" x="220" y="109">Bearer token</text><text class="rlab" x="220" y="147">25 MB cap</text>
-      <image href="img/spark.webp" x="180" y="180" width="80" height="80" style="filter:var(--imgf)"/>
+      <circle class="ring" data-l="1" cx="220" cy="220" r="178"/>
+      <circle class="ring" data-l="2" cx="220" cy="220" r="146"/>
+      <circle class="ring" data-l="3" cx="220" cy="220" r="114"/>
+      <circle class="ring" data-l="4" cx="220" cy="220" r="82"/>
+      <circle class="ring" data-l="5" cx="220" cy="220" r="52"/>
+      <text class="rlab" x="220" y="33">TLS edge</text><text class="rlab" x="220" y="65">Access</text><text class="rlab" x="220" y="97">Bearer token</text><text class="rlab" x="220" y="129">25 MB cap</text>
+      <image href="img/spark.webp" x="188" y="188" width="64" height="64" style="filter:var(--imgf)"/>
     </svg>
     <div class="layers" id="layers"></div>
   </div>
@@ -504,7 +509,7 @@ setMode('engine');
   <div class="apps">
     <div class="app"><div class="tile"><img src="img/windows.webp" alt=""></div><h3>Windows</h3><p>.NET 8 WPF · one exe · bar, hub, tray</p><span class="pill ok"><i></i>Built</span></div>
     <div class="app later"><div class="tile"><img src="img/windows.webp" alt=""></div><h3>macOS</h3><p>Port of Windows · Swift or Avalonia</p><span class="pill acc"><i></i>Next</span></div>
-    <div class="app later"><div class="tile"><img src="img/android.webp" alt=""></div><h3>Android</h3><p>Kotlin · accessibility insert</p><span class="pill"><i></i>Later</span></div>
+    <div class="app later"><div class="tile"><img src="img/android.webp" alt=""></div><h3>Android</h3><p>Kotlin · keyboard</p><span class="pill"><i></i>Planned</span></div>
   </div>
 </section>
 
@@ -531,7 +536,7 @@ setMode('engine');
   <div class="next">
     <div class="nx"><div class="n">1</div><div><b>macOS app</b><span>Port of the Windows app</span></div></div>
     <div class="nx"><div class="n">2</div><div><b>Signed Windows installer</b><span>With auto-update</span></div></div>
-    <div class="nx"><div class="n">3</div><div><b>Android</b><span>Floating bubble and accessibility insert · full list in <code>ROADMAP.md</code></span></div></div>
+    <div class="nx"><div class="n">3</div><div><b>Android keyboard</b><span>Dictate into any app on the phone · full list in <code>ROADMAP.md</code></span></div></div>
   </div>
   <p class="end">Markdown version: <code>docs/design.md</code> · Detailed reference: <code>docs/architecture.html</code> · Three ways to run it: <a href="topologies.html"><code>docs/topologies.html</code></a></p>
 </section>
@@ -605,9 +610,10 @@ mode('cf');
 var L=[
  ['TLS at the Cloudflare edge','Encrypts everything. No inbound port on your router.'],
  ['Cloudflare Access (optional)','Blocks anyone without your service token, before it reaches the Spark.'],
- ['Engine bearer token','Every route except /health needs ENGINE_TOKEN.'],
+ ['Engine bearer token','When ENGINE_TOKEN is set (the deploy scripts always set it), every route except /health needs it; invited users\u2019 tokens also work.'],
  ['25 MB upload cap','Oversized audio is rejected with 413.'],
- ['Private model ports','Parakeet :8010 and Qwen :8000 are never routed through the tunnel.']
+ ['Private model ports','Never published: on the Spark, Parakeet :8010 and Qwen :8000 listen on 127.0.0.1; with server/ they stay on the internal Docker network. Never routed through the tunnel.'],
+ ['Shared users','Hashed tokens, daily limits, private data per person.']
 ];
 var lw=document.getElementById('layers');
 L.forEach(function(l,i){var b=document.createElement('button');b.className='layer';b.innerHTML='<div class="n">'+(i+1)+'</div><div><b>'+l[0]+'</b><span>'+l[1]+'</span></div>';b.onmouseenter=b.onclick=function(){ring(i)};lw.appendChild(b)});

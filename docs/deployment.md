@@ -4,7 +4,7 @@ Two ways to run the home server. Either way, only the dictation engine is ever r
 
 | Server | Use | Models |
 | --- | --- | --- |
-| Any Linux box with Docker, x64 or ARM64, GPU or not | [`server/japr-server.sh`](../server/README.md) with prebuilt multi-arch images | Parakeet on the CPU; Qwen3-30B-A3B on an NVIDIA GPU, or OpenWhispr 2B without one |
+| Any Linux box with Docker, x64 or ARM64, GPU or not, or a Windows PC with Docker Desktop | [`server/japr-server.sh`](../server/README.md) with prebuilt multi-arch images | Parakeet on the CPU; Qwen3-30B-A3B on an NVIDIA GPU, or OpenWhispr 2B without one |
 | DGX Spark | `spark/deploy.sh` (this page): native llama.cpp build for GB10, systemd services | Parakeet on the GPU; Qwen3-30B-A3B |
 
 The rest of this page covers the Spark. Cloudflare Tunnel and the security layers apply to both; with `server/`, put the tunnel token in `server/.env` and route the hostname to `http://engine:8080`.
@@ -34,6 +34,8 @@ The model servers listen only on `127.0.0.1` by default (`MODEL_BIND`), so only 
 
 ## One-command deploy
 
+Run these from a git clone (`git clone https://github.com/sivamatic/japr`); `spark/` is not in the release bundle.
+
 ```bash
 cp spark/.env.example spark/.env    # set LLM_API_KEY, ENGINE_TOKEN (openssl rand -hex 24)
 ./spark/deploy.sh                   # or: bash spark/deploy.sh (if not executable)
@@ -53,14 +55,14 @@ Wait limits (seconds, override in the shell): `LLM_WAIT=1800`, `STT_WAIT=900`, `
 
 | # | Step |
 | --- | --- |
-| 1 | Cloudflare dashboard → Zero Trust → Networks → Tunnels → **Create a tunnel** → type **Cloudflared** |
+| 1 | Cloudflare dashboard → **Networking** → **Tunnels** → **Create a tunnel** |
 | 2 | Choose the **Docker** connector and copy the token (the long string after `--token`) |
 | 3 | In `spark/.env`: `CLOUDFLARE_TUNNEL_TOKEN=<token>` and `PUBLIC_HOSTNAME=dictation.example.com` |
-| 4 | Tunnel → **Public hostname** → add `dictation.example.com`, service **HTTP**, URL `127.0.0.1:8080` |
+| 4 | Select the tunnel → **Routes** tab → **Add route** → **Published application**: `dictation.example.com`, **Service URL** `http://127.0.0.1:8080` |
 | 5 | `./spark/deploy.sh` (starts the `cloudflared` container) |
 | 6 | In the app: Engine URL `https://dictation.example.com`, token from `spark/.env` |
 
-If `SPARK_BIND` is not `0.0.0.0` (for example a Tailscale IP), the engine does not listen on 127.0.0.1: use `http://<SPARK_BIND>:8080` as the route in step 4. Never route 8000, 8001 or 8010.
+If `SPARK_BIND` is not `0.0.0.0` (for example a Tailscale IP), the engine does not listen on 127.0.0.1: use `http://<SPARK_BIND>:8080` as the Service URL in step 4. Never route 8000, 8001 or 8010.
 
 Image: `cloudflare/cloudflared:2026.11.2` (multi-arch, arm64 included). After the first pull, pin the digest: `docker images --digests cloudflare/cloudflared`.
 
@@ -84,7 +86,7 @@ Prints a random `https://<name>.trycloudflare.com` URL. No account or domain nee
 | Private model ports | `SPARK_BIND`, never in the tunnel | Direct use of STT/LLM from the internet |
 | `spark/firewall.sh` | Spark (ufw + DOCKER-USER) | Other LAN devices reaching 8000/8001/8010/8080 |
 
-To add Access: Zero Trust → Access → Service credentials → **Service Tokens** → create; then Access → Applications → self-hosted app on `PUBLIC_HOSTNAME` with a **Service Auth** policy including that token. Put the ID and secret in the app (and in `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` in `spark/.env` so `healthcheck.sh` can pass).
+To add Access: Zero Trust → Access controls → Service credentials → **Service Tokens** → create; then Access controls → Applications → self-hosted app on `PUBLIC_HOSTNAME` with a **Service Auth** policy including that token. Put the ID and secret in the app (and in `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` in `spark/.env` so `healthcheck.sh` can pass).
 
 ## Bring your own key (no Spark)
 
@@ -104,6 +106,6 @@ The Windows app can skip the Spark entirely and use Groq, OpenAI or any OpenAI-c
 
 ## Unverified
 
-- Cloudflare dashboard menu names change often; step labels above match the docs as of Nov 2026 but were not clicked through.
+- Cloudflare dashboard menu names change often; step labels above match the docs as of Dec 2026 but were not clicked through.
 - `cloudflare/cloudflared:2026.11.2` tag and arm64 manifest were confirmed on Docker Hub; not yet pulled on the Spark.
 - Not yet run end to end on the Spark.

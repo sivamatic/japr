@@ -1,0 +1,68 @@
+name: setup-local
+
+# Runs apps/windows/setup-local.ps1 end to end under Windows PowerShell 5.1, which is what
+# "powershell -File setup-local.ps1" uses on a stock PC. PowerShell 7 hides some 5.1-only failures.
+on:
+  pull_request:
+    paths: [apps/windows/setup-local.ps1, .github/workflows/setup-local.yml]
+  push:
+    branches: [master]
+    paths: [apps/windows/setup-local.ps1, .github/workflows/setup-local.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup-local:
+    name: setup-local.ps1 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    env:
+      JAPR_HOME: ${{ github.workspace }}\.japr-home
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: First run
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps\windows\setup-local.ps1 -Model 0.8b
+          if ($LASTEXITCODE) { throw "setup-local.ps1 failed ($LASTEXITCODE)" }
+
+      - name: Second run (everything already in place)
+        shell: powershell
+        run: |
+          Get-Process -Name Japr -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File apps\windows\setup-local.ps1 -Model 0.8b
+          if ($LASTEXITCODE) { throw "second run failed ($LASTEXITCODE)" }
+
+      - name: Check the result
+        shell: powershell
+        run: |
+          Get-Process -Name Japr -ErrorAction SilentlyContinue | Stop-Process -Force
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\Japr\Japr.exe"
+          if (-not (Test-Path $exe)) { throw "Japr.exe missing" }
+          $s = Get-Content (Join-Path $env:JAPR_HOME "settings.json") -Raw | ConvertFrom-Json
+          $s | Format-List mode, stt_provider, stt_base_url, llm_provider, llm_base_url, llm_model
+          if ($s.mode -ne 1 -or $s.stt_base_url -ne "local://parakeet" -or $s.llm_model -notmatch "openwhispr-text-edit-0.8b") { throw "unexpected settings" }
+          foreach ($f in "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt") {
+            if (-not (Test-Path (Join-Path $env:JAPR_HOME "models\parakeet-tdt-0.6b-v3-int8\$f"))) { throw "Parakeet $f missing" }
+          }
+          # Same request shape as the app sends to a local endpoint.
+          $body = @{ model = $s.llm_model; max_tokens = 256; temperature = 0; reasoning_effort = "none"; messages = @(
+            @{ role = "system"; content = "Clean up the dictated transcript.`n`nLanguage: English" },
+            @{ role = "user"; content = "<transcript>`num so this is uh a test of the the setup script`n</transcript>" }) } | ConvertTo-Json -Depth 5
+          $r = Invoke-RestMethod http://127.0.0.1:11434/v1/chat/completions -Method Post -ContentType application/json -Body $body -TimeoutSec 300
+          $text = $r.choices[0].message.content
+          Write-Host "clean-up model: $text"
+          if (-not $text) { throw "clean-up model returned no text" }

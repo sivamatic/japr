@@ -16,8 +16,8 @@ Why OpenWhispr:
 
 - It's the only mature open-source client that sends **both** stages to our own server.
 - No telemetry, and no account needed for local or self-hosted use.
-- About 12.4k GitHub stars and active development.
-- It already ships a fine-tuned clean-up model (`openwhispr-cleanup-4b`) we can A/B against ours.
+- Active development.
+- It already ships a fine-tuned clean-up model (`openwhispr-text-edit-4b`, formerly `openwhispr-cleanup-4b`) we can A/B against ours.
 
 Why not build our own:
 
@@ -48,12 +48,12 @@ Why we don't run it on the laptop:
 - Parakeet also runs on a laptop CPU, which stays our offline fallback.
 - Running it on the Spark keeps one place to upgrade models and serves any device on the network.
 
-## ADR-3 · Clean-up LLM: Qwen3-30B-A3B-Instruct-2507 (A/B: openwhispr-cleanup-4b)
+## ADR-3 · Clean-up LLM: Qwen3-30B-A3B-Instruct-2507 (A/B: openwhispr-text-edit-4b)
 
 | Model | Decode on Spark | Prompt read on Spark | Why |
 | --- | --- | --- | --- |
 | **Qwen3-30B-A3B-Instruct-2507** Q4_K_M | 90.3 tok/s | 3,635 tok/s | Fastest strong model measured on the Spark; non-reasoning, so no thinking delay |
-| openwhispr-cleanup-4b Q4_K_M | not measured | not measured | Qwen3.5-4B fine-tuned for exactly this job; likely faster; A/B on port 8001 |
+| openwhispr-text-edit-4b Q4_K_M | not measured | not measured | Qwen3.5-4B fine-tuned for exactly this job; likely faster; A/B on port 8001 |
 | gpt-oss-20b MXFP4 | 82.2 tok/s | 5,166 tok/s | Backup; needs reasoning set to low or none |
 | Any dense 70B | <5 tok/s | n/a | Too slow: the Spark's 273 GB/s memory bandwidth is the limit |
 
@@ -65,8 +65,6 @@ python tools/dictation_bench.py --runs 3 cleanup
 
 - Run it once against each server and compare.
 - Keep the small model if it passes 10/10 and is faster.
-
-Source for the speed figures: VerdictBits, "DGX Spark benchmarks", Oct 2026 (llama-bench: 2,048-token prompt, 32 generated tokens, empty context).
 
 ## ADR-4 · Serving and network
 
@@ -116,13 +114,13 @@ Added 29 Nov 2026. The goal changed to "Wispr's UX, Windows first, plus bring-yo
 
 | Option | Verdict | Why |
 | --- | --- | --- |
-| **Native WPF (.NET 8), P/Invoke only** | **Use** | The SDK is already on this laptop. A WS_EX_NOACTIVATE bar, low-level keyboard hook, waveIn and UI Automation are first-class on Windows. Single exe, no packages to audit |
-| Fork Handy (Tauri + Rust) | No, for now | Rust and the C++ build tools are missing here. Handy's UX is a settings window, not Wispr's bar and hub, so we would rewrite most of the UI anyway |
+| **Native WPF (.NET 8), P/Invoke only** | **Use** | Needs only the .NET SDK. A WS_EX_NOACTIVATE bar, low-level keyboard hook, waveIn and UI Automation are first-class on Windows. Single exe, no packages to audit (ADR-12 later added one NuGet package, `org.k2fsa.sherpa.onnx`, Apache-2.0) |
+| Fork Handy (Tauri + Rust) | No, for now | Needs Rust and the C++ build tools as well. Handy's UX is a settings window, not Wispr's bar and hub, so we would rewrite most of the UI anyway |
 | Fork OpenWhispr (Electron) | No | Heavy and open-core, with meetings and an agent we don't want |
 | Python client | Dogfood only | No real UI, needs Python installed, and is hard to ship |
 
 - `Japr.Core` (net8.0, no UI) holds the hotkey state machine, both backends and the C# port of the engine pipeline. It has unit tests, and macOS can reuse it if we go with .NET (Avalonia) there.
-- **BYOK runs in-process.** `DirectBackend` mirrors `engine/pipeline.py` and uses the same embedded system prompt, so Groq or OpenAI output matches the engine's output. Without the Spark, dictionary, snippets and history live in `%APPDATA%`.
+- **BYOK runs in-process.** `DirectBackend` mirrors `engine/dictation_engine/pipeline.py` and uses the same embedded system prompt, so Groq or OpenAI output matches the engine's output. Without the Spark, dictionary, snippets and history live in `%APPDATA%`.
 - Cost: two copies of the pipeline (Python and C#). This is mitigated by mirrored unit tests and a shared prompt file. If they drift, the engine is the reference.
 - Revisit if: we need Linux, or the macOS port shows the UI layer should be shared (then consider Avalonia or Tauri for both).
 
@@ -154,7 +152,7 @@ Added 30 Nov 2026. The goal changed to "an open-source project everyone wants to
 | GPL-3 / AGPL | No | Stops forks from closing the code, but scares away companies who would self-host and contribute |
 | CLA | No | Adds friction; DCO is enough for a project with no company behind it |
 
-- Model licenses stay with their owners: Parakeet TDT 0.6B v3 is CC BY 4.0 (attribution in THIRD_PARTY_NOTICES.md), Qwen3 is Apache-2.0.
+- Model licenses stay with their owners: Parakeet TDT 0.6B v3 is CC BY 4.0 (attribution in THIRD_PARTY_NOTICES.md), Qwen3 is Apache-2.0, and the OpenWhispr Text Edit models (ADR-12) are AGPL-3.0, downloaded by the user and not shipped with Japr.
 - Decisions are made by ADR in this file with lazy consensus (GOVERNANCE.md).
 
 ## ADR-10 · "A key we provide" means shared engines, not a shipped key
@@ -185,7 +183,7 @@ Added 1 Dec 2026.
 
 - Only the trigger key is swallowed; modifiers always pass through so they cannot stick. Win and Alt key-ups are masked after an action so Start and the window menu stay closed.
 - A tap shorter than `min_hold_ms`, or another key within 600 ms, means the press was a different shortcut, so the recording is discarded without a sound.
-- `ShortcutSettings.Validate` returns errors (not saved), warnings and info. It knows about 35 Windows and common app shortcuts.
+- `ShortcutSettings.Validate` returns errors (not saved), warnings and info. It knows about 38 Windows and common app shortcuts.
 - Injected keys are ignored so the app's own paste cannot trigger it. Mouse buttons are mapped to F13 in vendor software.
 - Revisit if: macOS and Android need the same model (then move `Shortcuts.cs` rules into a shared spec).
 
@@ -195,8 +193,8 @@ Added 6 Dec 2026. The Spark server stays on Qwen3-30B-A3B-Instruct-2507 Q4_K_M (
 
 | Option | Verdict | Why |
 | --- | --- | --- |
-| **Speech-to-text: Parakeet TDT 0.6B v3 int8 inside the app (sherpa-onnx), downloaded on first Save and test (670 MB, SHA-256 pinned)** | **Use** | Same model as the Spark, so the output matches. No extra server to install. 15 s of speech in 0.41 s on an ARM64 laptop CPU |
-| **Clean-up: OpenWhispr cleanup 0.8B / 2B / 4B through Ollama, in their trained prompt shape** | **Use** | Fine-tuned for dictation clean-up. 19/20 on our cases each; p50 175 / 206 / 305 ms with thinking off |
+| **Speech-to-text: Parakeet TDT 0.6B v3 int8 inside the app (sherpa-onnx), downloaded on first Save and test (670 MB, SHA-256 pinned)** | **Use** | Same model as the Spark, so the output matches. No extra server to install. 15 s of speech in 0.41 s on one ARM64 laptop CPU (our internal test) |
+| **Clean-up: OpenWhispr Text Edit 0.8B / 2B / 4B through Ollama, in their trained prompt shape** | **Use** | Fine-tuned for dictation clean-up. 19/20 each on our internal test set on one ARM64 laptop (not `tools/eval_cases.jsonl`); p50 175 / 206 / 305 ms with thinking off |
 | Speaches + faster-whisper-small | Keep as an option | Needs a separate server and is less accurate than Parakeet |
 | Ollama with a general Qwen3 8B | No | Thinking on by default (about 12 s); slower and no better at clean-up |
 

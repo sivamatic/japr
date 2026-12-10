@@ -4,4 +4,6 @@ Copyright 2026 The Japr contributors
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This repository does not include any model weights. The deploy scripts download them from their publishers at install time.
-Their licenses are listed in THIRD_PARTY_NOTICES.md.
+The release artifacts (the self-contained Windows exe and the container images) bundle third-party software,
+including the .NET runtime, sherpa-onnx, ONNX Runtime, numpy and an FFmpeg executable (GPL-3.0-or-later).
+These and the model licenses are listed in THIRD_PARTY_NOTICES.md.

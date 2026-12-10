@@ -26,9 +26,9 @@ Three topologies, with diagrams: [`docs/topologies.html`](docs/topologies.html) 
 
 | Topology | You have | Choose in Settings | Cost |
 | --- | --- | --- | --- |
-| **1. Home server** | A Linux box with Docker serving every device on your network: an NVIDIA GPU with 24 GB+ for everything, or CPU only for dictation. Or an invite to someone's | **My home server (private)**. Run `japr-server.sh` on the box ([server/README.md](server/README.md)) | Free |
-| **2. This computer only** | Just this PC (8 GB RAM or more) | Run `setup-local.ps1` once; it sets **Bring your own key / endpoint** to "Parakeet on this PC (built-in)" and "Ollama on this PC: OpenWhispr 2B" (no key needed) | Free |
-| **3. Your own key** | A Groq, OpenAI or OpenRouter key, or any OpenAI-compatible URL | **Bring your own key / endpoint** | Your provider's price |
+| **1. Home server** | A Linux box with Docker, or a Windows PC with Docker Desktop, serving every device on your network: an NVIDIA GPU with 24 GB+ for everything, or CPU only for dictation. Or an invite to someone's | **My home server (private)**. Run `japr-server.sh` on the box ([server/README.md](server/README.md)) | Free |
+| **2. This computer only** | Just this PC (8 GB RAM or more) | Run `setup-local.ps1` once; it sets **Bring your own key / endpoint** to "Parakeet on this PC (built-in, free)" and "Ollama on this PC: OpenWhispr 2B (free)", or "Ollama on this PC: OpenWhispr 0.8B, 8 GB PCs (free)" under 12 GB RAM (no key needed) | Free |
+| **3. Your own key** | A Groq or OpenAI key, or any OpenAI-compatible URL. OpenRouter covers clean-up only; pair it with Groq, OpenAI or Parakeet on this PC for speech | **Bring your own key / endpoint** | Your provider's price |
 
 ## What makes it different (as of December 2026)
 
@@ -57,7 +57,7 @@ flowchart LR
   M --> E
   A --> E
   O -- "speech-to-text address<br/>(OpenAI format)" --> E
-  subgraph Spark["1 · Home server (Linux, x64 or ARM64)"]
+  subgraph Spark["1 · Home server (Linux x64/ARM64, or Windows + Docker Desktop)"]
     E["Dictation engine :8080<br/>styles · dictionary · snippets<br/>Command Mode · learning · history"]
     E --> S["Parakeet TDT 0.6B v3"]
     E --> L["llama.cpp · Qwen3-30B-A3B (GPU)<br/>or OpenWhispr 2B (CPU)"]
@@ -70,7 +70,7 @@ flowchart LR
 - **Speech-to-text:** Parakeet, on the server or built into the app. **Clean-up:** Qwen3-30B-A3B on a GPU server, OpenWhispr 2B on a CPU server or a PC.
 - **Windows app:** native WPF, with a dictation bar, hub, tray and fully customizable shortcuts. It works with the server, on its own, or with your own key.
 - **Other apps:** anything that accepts a custom speech-to-text URL, such as OpenWhispr, can send audio to the engine and get cleaned text back.
-- **Expected latency:** about 1–1.3 s from releasing the key to pasted text for a 15-second clip with the server (estimate; the server round trip itself measured about 0.5 s on a home GPU). On this computer only: 0.3–0.4 s for typical short dictations, about 1 s for 15 s (measured on an ARM64 laptop).
+- **Expected latency:** with a home server, about 0.5 s per dictation on the `gpu` profile and 2–3 s on the `cpu` profile (measured on our test PC: ARM64, 24 GB NVIDIA GPU). On this computer only or with your own key, it depends on your hardware or provider.
 
 Visual version: [`docs/architecture.html`](docs/architecture.html). Short visual design: [`docs/design.html`](docs/design.html) ([Markdown](docs/design.md)).
 
@@ -89,14 +89,14 @@ Each release has a `SHA256SUMS.txt` and GitHub build attestations (`gh attestati
 
 ## Quick start
 
-**Home server**, on the Linux box:
+**Home server**, on the Linux box (on Windows, see [server/README.md](server/README.md#on-windows)):
 
 ```bash
 curl -fLO https://github.com/sivamatic/japr/releases/latest/download/japr-server.tar.gz
 tar -xzf japr-server.tar.gz && cd japr-server && ./japr-server.sh   # prints the URL to use
 ```
 
-A DGX Spark can use `./spark/deploy.sh` instead, which builds llama.cpp natively for it ([docs/deployment.md](docs/deployment.md)).
+A DGX Spark can use `./spark/deploy.sh` from a git clone (`git clone https://github.com/sivamatic/japr`) instead, which builds llama.cpp natively for it ([docs/deployment.md](docs/deployment.md)).
 
 **This computer only**, on Windows:
 
@@ -116,14 +116,14 @@ Hold **Ctrl + Win** and talk. Change any shortcut on the **Shortcuts** page. Det
 | `docs/decisions.md` | ADR-1 to ADR-12 |
 | `docs/shortcuts.md` | Customizing shortcuts, layouts, the checker and practice mode |
 | `docs/sharing.md` | Sharing your engine for free |
-| `docs/deployment.md` | Home server (any Linux) and DGX Spark deploy, Cloudflare Tunnel, security layers |
+| `docs/deployment.md` | Home server (Linux or Windows) and DGX Spark deploy, Cloudflare Tunnel, security layers |
 | `docs/architecture.html` | Visual companion (light/dark) |
 | `docs/design.html` / `docs/design.md` | Short animated design overview |
 | `docs/topologies.html` / `docs/topologies.md` | The three ways to run it: home server, this computer only, your own key |
 | `engine/` | Dictation engine (FastAPI) and its tests |
 | `apps/windows/` | **Windows app** (WPF, .NET 8, x64 and ARM64): bar, hub, tray, hotkeys, home server, this computer only or BYOK; `setup-local.ps1` |
 | `docs/other-apps.md` | Using other dictation apps (e.g. OpenWhispr) with your server |
-| `server/` | One-command home server from prebuilt multi-arch images (any x64 or ARM64 Linux, GPU or CPU) |
+| `server/` | One-command home server from prebuilt multi-arch images (any x64 or ARM64 Linux, or Windows with Docker Desktop; GPU or CPU) |
 | `stt/` | Speech-to-text service: Parakeet on the CPU, OpenAI-compatible |
 | `spark/` | `deploy.sh`, `quick-tunnel.sh`, setup, systemd units, Docker Compose (+ cloudflared), firewall, health check |
 | `prompts/` | Clean-up system prompt and seed dictionary |
@@ -135,6 +135,7 @@ Hold **Ctrl + Win** and talk. Change any shortcut on the **Shortcuts** page. Det
 ```powershell
 python -m unittest discover -s tests                        # bench tool
 cd engine; python -m unittest discover -s tests; cd ..      # engine
+pip install -r stt\requirements.txt httpx2                   # speech-to-text test requirements
 python -m unittest discover -s stt\tests                     # speech-to-text service
 dotnet test apps\windows\tests\Japr.Core.Tests                # Windows app core (85)
 ```
