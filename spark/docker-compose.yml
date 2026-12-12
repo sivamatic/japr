@@ -35,7 +35,7 @@ services:
   # http://127.0.0.1:${ENGINE_PORT} (or http://${SPARK_BIND}:${ENGINE_PORT} if SPARK_BIND is not 0.0.0.0).
   # 2026.11.2 is multi-arch (amd64 + arm64); pin the digest after the first pull.
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.2
+    image: cloudflare/cloudflared:2026.12.0
     container_name: cloudflared
     profiles: [public]
     restart: unless-stopped
